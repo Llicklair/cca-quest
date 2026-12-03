@@ -3,6 +3,10 @@
 App Android para preparar el examen **Claude Certified Architect – Foundations** (CCAR-F) de Anthropic
 jugando un rato cada día. Preguntas en inglés, como el examen; la teoría, también en español.
 
+**Instalarla sin compilar nada:** [descargar la última APK](https://github.com/Llicklair/cca-quest/releases/latest/download/CCAQuest.apk)
+desde el móvil Android, o abrir la [versión web](https://llicklair.github.io/cca-quest/) en el PC y en
+ajustes → app android escanear el QR con el móvil.
+
 Con pinta de terminal (JetBrains Mono, verde fósforo sobre negro) y cinco pestañas como comandos:
 
 - **`play`**: rondas de 5 preguntas de escenario al estilo de las de muestra de la guía oficial. Cada una
@@ -219,7 +223,10 @@ pantalla negra en [src/shield.tsx](src/shield.tsx).
 ## Generar el APK
 
 Lo compila GitHub Actions en cada push a `main` ([.github/workflows/apk.yml](.github/workflows/apk.yml)),
-sin cuenta de Expo ni Android Studio. Para bajarlo:
+sin cuenta de Expo ni Android Studio, y lo publica como release `build-N`. El enlace
+<https://github.com/Llicklair/cca-quest/releases/latest/download/CCAQuest.apk> lleva siempre al último;
+la web lo enseña en ajustes → app android, con un QR para abrirlo en el móvil (en el navegador de un
+Android sale solo el botón). Desde la terminal:
 
 ```bash
 npm run apk          # descarga el APK de la última compilación a dist/

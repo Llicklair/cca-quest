@@ -150,6 +150,13 @@ const en = {
   download: '▶ DOWNLOAD UPDATE',
   updateHint: '// downloads the apk; open it to install over this one. progress is kept.',
 
+  // instalar la app desde la web
+  getAppTitle: 'android app',
+  getAppScan: 'scan it with your android phone',
+  getAppBtn: '▶ DOWNLOAD THE APK',
+  getAppHint:
+    '// the latest build, ready to install: nothing to compile. open the .apk on the phone (allow installing unknown apps), then link it below to bring your progress. new versions are offered in config.',
+
   // sincronizar con el PC
   syncTitle: 'sync',
   linkHintPc: '// open CCA Quest on your phone: config → sync → scan the QR. your progress shows up here.',
@@ -532,6 +539,12 @@ const es: Strings = {
   checkNow: '$ cca-quest update --check',
   download: '▶ DESCARGAR ACTUALIZACIÓN',
   updateHint: '// descarga la apk; ábrela para instalarla encima. el progreso se conserva.',
+
+  getAppTitle: 'app android',
+  getAppScan: 'escanéalo con el móvil android',
+  getAppBtn: '▶ DESCARGAR LA APK',
+  getAppHint:
+    '// la última build, lista para instalar: no hay que compilar nada. abre el .apk en el móvil (permite instalar apps desconocidas) y vincúlalo aquí abajo para llevarte el progreso. las versiones nuevas te las ofrece ajustes.',
 
   syncTitle: 'sincronizar',
   linkHintPc: '// abre CCA Quest en el móvil: config → sincronizar → escanea el QR. tu progreso aparecerá aquí.',
