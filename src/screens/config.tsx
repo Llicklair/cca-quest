@@ -6,11 +6,14 @@ import { ChatLinker } from '../chat.tsx';
 import { STR } from '../i18n.ts';
 import { APK_URL, type UpdateInfo } from '../update.ts';
 import type { useSync } from '../sync.ts';
-import { SyncPanel } from './link.tsx';
+import { Qr, SyncPanel } from './link.tsx';
 import { Btn, Cmd, Panel, Txt, Typer } from '../term.tsx';
 import { c } from '../theme.ts';
 
 export const GUIDE_URL = 'https://anthropic-partners.skilljar.com/claude-certified-architect-foundations-certification';
+
+// La web abierta desde el navegador de un Android: ahí el QR no sirve, basta el botón.
+const androidBrowser = Platform.OS === 'web' && typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent);
 
 export function Config({
   p,
@@ -42,6 +45,25 @@ export function Config({
   return (
     <ScrollView contentContainerStyle={s.page}>
       <Typer text="$ cca-quest config" bold color={c.green} />
+
+      {/* Para instalar la app por primera vez sin compilarla: la APK de la última release, la misma
+          que baja el aviso de actualización. En el PC, con un QR para abrir el enlace en el móvil. */}
+      {Platform.OS === 'web' && (
+        <Panel title={T.getAppTitle}>
+          {!androidBrowser && (
+            <View style={{ alignItems: 'center', marginBottom: 10, gap: 8 }}>
+              <Qr value={APK_URL} size={180} />
+              <Txt size={12} color={c.muted}>
+                {T.getAppScan}
+              </Txt>
+            </View>
+          )}
+          <Btn kind="good" label={T.getAppBtn} onPress={() => Linking.openURL(APK_URL)} />
+          <Txt size={11} color={c.muted} style={{ marginTop: 6 }}>
+            {T.getAppHint}
+          </Txt>
+        </Panel>
+      )}
 
       <SyncPanel lang={p.lang} sync={sync} />
 
