@@ -42,7 +42,8 @@ import { Bar, BounceIn, Btn, Cmd, Panel, Rich, Tag, Txt, Typer, confirmAction } 
 import { c, domainColor, font, themed } from '../theme.ts';
 
 // picked = índice original, o máscara en las de respuesta múltiple; flag y note, lo marcado y comentado para revisar;
-// sure, en la calibración: seguro (true), dudo (false) o sin marcar; shown, ya corregida (la respuesta queda fija).
+// sure: seguro (true), dudo (false) o sin marcar; shown, ya corregida al momento (la respuesta queda fija).
+// En la calibración las dos son obligatorias; en el resto de simulacros, opcionales: lo que pidas tú.
 export type Slot = { q: Question; order: number[]; picked: number | null; flag?: boolean; note?: string; sure?: boolean | null; shown?: boolean };
 type Run = { label: string; slots: Slot[]; i: number; per: number; limit: number };
 // En el informe de un simulacro antiguo sin respuestas guardadas, `picked` es undefined.
@@ -125,7 +126,8 @@ export function Exam({
     limit: r.limit,
     flags: r.slots.map((s) => Boolean(s.flag)),
     notes: r.slots.map((s) => s.note ?? ''),
-    ...(isCalibration(r.label) ? { sure: r.slots.map((s) => s.sure ?? null), shown: r.slots.map((s) => Boolean(s.shown)) } : {}),
+    sure: r.slots.map((s) => s.sure ?? null),
+    shown: r.slots.map((s) => Boolean(s.shown)),
   });
 
   const update = (r: Run) => {
@@ -154,7 +156,8 @@ export function Exam({
   };
 
   // Cronómetro: cuenta mientras la pantalla está abierta, guarda cada 15 s y entrega al acabar el tiempo.
-  // En la calibración se para mientras está abierta una pregunta ya corregida: leer la corrección no gasta tiempo.
+  // Se para mientras está abierta una pregunta ya corregida (todas en la calibración, las que pidas en el
+  // resto): leer la corrección no gasta tiempo.
   const running = phase.kind === 'run';
   // Mientras dura se tapan las capturas: hasta entregar todo cuenta como sin contestar (en la calibración,
   // cada pregunta se corrige al contestarla, pero las preguntas tienen que seguir sin verse fuera).
@@ -257,7 +260,8 @@ export function Exam({
     feel.tap();
   };
 
-  // En la calibración, la corrección de la pregunta al momento; a partir de ahí la respuesta queda fija.
+  // La corrección de la pregunta al momento (en la calibración, siempre; en el resto, si la pides tras
+  // marcar seguro o dudo). A partir de ahí la respuesta queda fija.
   const check = () => {
     if (!run) return;
     const slot = run.slots[run.i];
@@ -469,8 +473,8 @@ export function Exam({
     const last = run.i + 1 === run.slots.length;
     const showNote = noteOpen || Boolean(slot.note);
     const calib = isCalibration(run.label);
-    // En la calibración, ya corregida: la buena, lo tuyo y la trampa en la que caíste.
-    const shown = calib && Boolean(slot.shown);
+    // Ya corregida: la buena, lo tuyo y, en la calibración, la trampa en la que caíste.
+    const shown = Boolean(slot.shown);
     const ok = isRight(slot.q, slot.picked);
     const trap = shown ? trapOf(slot.q, slot.picked) : null;
     // La gemela solo se nombra en la segunda que sale: avisar en la primera estropearía la trampa.
@@ -558,68 +562,85 @@ export function Exam({
             </Pressable>
           );
         })}
-        {calib ? (
-          // En la calibración Claude no ayuda a contestar: la nota tiene que ser solo tuya, como en el examen.
-          // Primero seguro o dudo, después la corrección; una vez corregida, nada de eso se cambia.
-          <>
-            <View style={s.sureRow}>
-              <Txt size={12} color={c.muted}>
-                {T.sureAsk}
-              </Txt>
-              {[true, false].map((v) => {
-                const on = slot.sure === v;
-                const tone = v ? c.green : c.amber;
-                return (
-                  <Pressable
-                    key={String(v)}
-                    onPress={() => markSure(v)}
-                    disabled={shown}
-                    hitSlop={6}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: on, disabled: shown }}
-                    style={[s.sure, { borderColor: on ? tone : c.lineHi }, on && { backgroundColor: v ? c.greenBg : c.amberBg }, shown && !on && { opacity: 0.5 }]}
-                  >
-                    <Txt bold size={12} color={on ? tone : c.muted}>
-                      {v ? T.sure : T.unsure}
-                    </Txt>
-                  </Pressable>
-                );
-              })}
-            </View>
-            {pending && typeof slot.sure !== 'boolean' && (
-              <Txt size={12} color={c.muted}>
-                {T.checkNeedsSure}
-              </Txt>
-            )}
-            {shown && (
-              // El acierto o fallo va en la barra de abajo, siempre a la vista; aquí, lo que lo explica.
-              <View style={{ gap: 6, marginTop: 4 }}>
-                {trap && (
-                  <View>
-                    <Txt size={12} bold color={c.red}>
-                      [{T.trapTag(TRAPS[trap].name[p.lang])}]
-                    </Txt>
-                    <Rich text={TRAPS[trap].tip[p.lang]} size={12} color={c.muted} />
-                  </View>
-                )}
-                <Txt size={12} color={c.muted}>
-                  {T.clueNow}
+        {/* Seguro o dudo, en todos los simulacros. En la calibración es obligatorio y el botón de abajo
+            corrige; en el resto es opcional y, con la respuesta y la marca, CORREGIR al lado te dice al
+            momento si vas fallando. Sin marcar, el simulacro va como el examen: sin corrección hasta entregar.
+            Una vez corregida, nada de eso se cambia. */}
+        <View style={s.sureRow}>
+          <Txt size={12} color={c.muted}>
+            {T.sureAsk}
+          </Txt>
+          {[true, false].map((v) => {
+            const on = slot.sure === v;
+            const tone = v ? c.green : c.amber;
+            return (
+              <Pressable
+                key={String(v)}
+                onPress={() => markSure(v)}
+                disabled={shown}
+                hitSlop={6}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on, disabled: shown }}
+                style={[s.sure, { borderColor: on ? tone : c.lineHi }, on && { backgroundColor: v ? c.greenBg : c.amberBg }, shown && !on && { opacity: 0.5 }]}
+              >
+                <Txt bold size={12} color={on ? tone : c.muted}>
+                  {v ? T.sure : T.unsure}
                 </Txt>
-                {twinAt >= 0 && twinAt < run.i && (
-                  <Txt size={12} color={c.cyan}>
-                    {T.twinNow(twinAt + 1)}
-                  </Txt>
-                )}
-                <Panel title={T.remember} color={c.amber} titleColor={c.amber}>
-                  <Rich text={text(slot.q).rule} bold color={c.amber} />
-                </Panel>
-                <AskClaude q={slot.q} lang={p.lang} order={slot.order} picked={slot.picked} />
+              </Pressable>
+            );
+          })}
+          {!calib && !shown && (
+            // Atenuado hasta que haya respuesta y marca, para que se vea que existe.
+            <Pressable
+              onPress={check}
+              disabled={!canCheck(slot.q, slot.picked, slot.sure)}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: !canCheck(slot.q, slot.picked, slot.sure) }}
+              style={[s.sure, { borderColor: c.amber, backgroundColor: c.amberBg }, !canCheck(slot.q, slot.picked, slot.sure) && { opacity: 0.35 }]}
+            >
+              <Txt bold size={12} color={c.amber}>
+                {T.checkAnswer}
+              </Txt>
+            </Pressable>
+          )}
+        </View>
+        {pending && typeof slot.sure !== 'boolean' && (
+          <Txt size={12} color={c.muted}>
+            {T.checkNeedsSure}
+          </Txt>
+        )}
+        {shown ? (
+          // El acierto o fallo va en la barra de abajo, siempre a la vista; aquí, lo que lo explica.
+          // La trampa, la frase que decide y la gemela solo las tienen las preguntas de la calibración.
+          <View style={{ gap: 6, marginTop: 4 }}>
+            {trap && (
+              <View>
+                <Txt size={12} bold color={c.red}>
+                  [{T.trapTag(TRAPS[trap].name[p.lang])}]
+                </Txt>
+                <Rich text={TRAPS[trap].tip[p.lang]} size={12} color={c.muted} />
               </View>
             )}
-          </>
+            {text(slot.q).clue ? (
+              <Txt size={12} color={c.muted}>
+                {T.clueNow}
+              </Txt>
+            ) : null}
+            {twinAt >= 0 && twinAt < run.i && (
+              <Txt size={12} color={c.cyan}>
+                {T.twinNow(twinAt + 1)}
+              </Txt>
+            )}
+            <Panel title={T.remember} color={c.amber} titleColor={c.amber}>
+              <Rich text={text(slot.q).rule} bold color={c.amber} />
+            </Panel>
+            <AskClaude q={slot.q} lang={p.lang} order={slot.order} picked={slot.picked} />
+          </View>
         ) : (
-          // Como en el examen no hay corrección hasta entregar, Claude ayuda a entenderla sin decir la buena.
-          <AskClaude q={slot.q} lang={p.lang} order={slot.order} reveal={false} />
+          // En la calibración Claude no ayuda a contestar: la nota tiene que ser solo tuya, como en el examen.
+          // En el resto, sin corregir, Claude ayuda a entenderla sin decir la buena.
+          !calib && <AskClaude q={slot.q} lang={p.lang} order={slot.order} reveal={false} />
         )}
       </>
     );
@@ -715,13 +736,16 @@ export function Exam({
   const marked = numbered.filter((x) => x.flag || x.note);
   // En la calibración: seguridad frente a acierto, trampas y gemelas; y las falladas estando seguro, primero.
   const cal = calib && known ? calibReport(numbered) : null;
+  // En el resto de simulacros, seguro o dudo es opcional: su resumen, solo si marcaste alguna contestada.
+  const marks = known && !calib ? numbered.filter((x) => x.picked !== null && x.picked !== undefined && typeof x.sure === 'boolean') : [];
+  const sureRep = marks.length ? calibReport(numbered) : null;
   const twinOf = (x: (typeof numbered)[number]) => (x.q.pair ? numbered.find((y) => y.q.id === x.q.pair)?.n : undefined);
-  const calibOf = (x: (typeof numbered)[number]) => (calib ? { sure: x.sure, twin: twinOf(x) } : undefined);
+  const calibOf = (x: (typeof numbered)[number]) => (calib || typeof x.sure === 'boolean' ? { sure: x.sure, twin: twinOf(x) } : undefined);
   // Repetir la calibración es entrenar: cada informe te compara con tu intento anterior.
   const prev = cal ? previousAttempt(p, result) : null;
   const prevReplay = prev ? replayExam(prev, BY_ID, FIXED_BY_LABEL) : null;
   const prevCal = prevReplay?.known ? calibReport(prevReplay.slots.map((x, k) => ({ ...x, n: k + 1 }))) : null;
-  if (cal) wrong.sort((a, b) => Number(b.sure === true) - Number(a.sure === true) || a.n - b.n);
+  if (cal || sureRep) wrong.sort((a, b) => Number(b.sure === true) - Number(a.sure === true) || a.n - b.n);
   const qList = (ns: number[]) => ns.map(T.qN).join(' · ');
   // Las acertadas que no salen ya entre las marcadas.
   const rightRest = numbered.filter((x) => x.ok && !(x.flag || x.note));
@@ -847,6 +871,37 @@ export function Exam({
           )}
           <Txt size={11} color={c.muted} style={{ marginTop: 10 }}>
             {T.clueHint}
+          </Txt>
+        </Panel>
+      )}
+      {sureRep && (
+        <Panel title={T.sureTitle} color={c.cyan} titleColor={c.cyan}>
+          {sureRep.sureWrong.length ? (
+            <>
+              <Txt bold color={c.red}>
+                {T.sureWrong(qList(sureRep.sureWrong))}
+              </Txt>
+              <Txt size={11} color={c.muted}>
+                {T.sureWrongHint}
+              </Txt>
+            </>
+          ) : marks.some((x) => x.sure === true) ? (
+            <Txt bold color={c.green}>
+              {T.noSureWrong}
+            </Txt>
+          ) : null}
+          {sureRep.unsureRight.length > 0 && (
+            <>
+              <Txt bold color={c.amber} style={{ marginTop: 6 }}>
+                {T.unsureRight(qList(sureRep.unsureRight))}
+              </Txt>
+              <Txt size={11} color={c.muted}>
+                {T.unsureRightHint}
+              </Txt>
+            </>
+          )}
+          <Txt size={11} color={c.muted} style={{ marginTop: 6 }}>
+            {T.sureCount(marks.length, numbered.length)}
           </Txt>
         </Panel>
       )}

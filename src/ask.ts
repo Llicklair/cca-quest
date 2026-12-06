@@ -173,7 +173,7 @@ export type ExamItem = {
   ts?: string;
   flag?: boolean;
   note?: string;
-  sure?: boolean | null; // en la calibración: si estaba seguro (true) o dudaba (false)
+  sure?: boolean | null; // si estaba seguro (true) o dudaba (false): siempre en la calibración, si se marcó en el resto
 };
 
 /**

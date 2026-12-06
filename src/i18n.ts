@@ -185,7 +185,8 @@ const en = {
   resume: '▶ RESUME',
   discard: 'DISCARD',
   fullMock: (clock: string) => `full mock · 60 q · ${clock}`,
-  fullNote: '// like the real one: 4 of 6 scenarios, 15 questions each, no feedback until you submit. you can pause.',
+  fullNote:
+    '// like the real one: 4 of 6 scenarios, 15 questions each, no feedback until you submit. you can pause. in any mock, to know on the spot whether you got one right, mark it sure or unsure and press CHECK: that answer is then locked.',
   examLabel: (label: string) =>
     label === EXAM_LEVEL_LABEL ? 'level · 66' : label === EXAM_LEVEL_60_LABEL ? 'level · 60' : label.replace('calibration ', 'calib · '),
   randomSub: '4 random scenarios · new every time',
@@ -250,6 +251,8 @@ const en = {
   unsureRight: (qs: string) => `? right while unsure: ${qs}`,
   unsureRightHint: '// either you know more than you think or it was luck: reread why.',
   unmarked: (n: number) => `// ${plural(n, 'answer', 'answers')} without sure or unsure`,
+  sureTitle: 'sure or unsure',
+  sureCount: (n: number, total: number) => `// you marked ${n} of ${total}.`,
   trapsFell: 'traps you fell into',
   noTraps: '// none: you did not fall into any trap.',
   pairsTitle: 'twins: same case, one sentence changes the answer',
@@ -572,7 +575,8 @@ const es: Strings = {
   resume: '▶ SEGUIR',
   discard: 'DESCARTAR',
   fullMock: (clock) => `completo · 60 preguntas · ${clock}`,
-  fullNote: '// como el real: 4 de 6 escenarios, 15 preguntas de cada uno y sin corrección hasta entregar. puedes pausarlo.',
+  fullNote:
+    '// como el real: 4 de 6 escenarios, 15 preguntas de cada uno y sin corrección hasta entregar. puedes pausarlo. en cualquier simulacro, para saber al momento si aciertas una, márcala como seguro o dudo y pulsa CORREGIR: esa respuesta queda fija.',
   examLabel: (label) =>
     label === EXAM_LEVEL_LABEL
       ? 'nivel · 66'
@@ -639,6 +643,8 @@ const es: Strings = {
   unsureRight: (qs) => `? acertadas dudando: ${qs}`,
   unsureRightHint: '// o sabes más de lo que crees o fue suerte: relee el porqué.',
   unmarked: (n) => `// ${plural(n, 'respuesta', 'respuestas')} sin marcar seguro o dudo`,
+  sureTitle: 'seguro o dudo',
+  sureCount: (n, total) => `// marcaste ${n} de ${total}.`,
   trapsFell: 'trampas en las que caíste',
   noTraps: '// ninguna: no caíste en ninguna trampa.',
   pairsTitle: 'gemelas: el mismo caso, una frase cambia la respuesta',
