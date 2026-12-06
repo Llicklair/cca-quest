@@ -13,6 +13,7 @@ import {
   fresh,
   isWeighted,
   previousAttempt,
+  replayExam,
   savedSlots,
   type Question,
   type Trap,
@@ -262,4 +263,35 @@ test('se guarda si estabas seguro y cada intento se compara con el anterior', ()
   // recién entregado, antes de que entre en el historial: el anterior es el último de esa tanda
   const fresher = { ...examResult([{ q: neg, picked: 0 }], '2026-11-26', 30, 'calibration A') };
   assert.equal(previousAttempt(all, fresher), again);
+});
+
+test('seguro o dudo fuera de la calibración: con preguntas del banco, se guarda y se resume igual', () => {
+  // Las del banco no traen trampas ni gemela: el resumen solo cuenta seguridad frente a acierto.
+  const [a, b, c] = BANK.filter((q) => !q.answers && !q.traps && !q.pair);
+  const wrongOf = (q: Question) => (q.answer + 1) % q.options.length;
+  assert.ok(canCheck(a, a.answer, false));
+  assert.ok(!canCheck(a, a.answer, null)); // sin marca no se corrige al momento
+  const r = calibReport([
+    { q: a, picked: wrongOf(a), sure: true, n: 1 },
+    { q: b, picked: b.answer, sure: false, n: 2 },
+    { q: c, picked: c.answer, sure: null, n: 3 }, // opcional: sin marcar
+  ]);
+  assert.deepEqual(r.sureWrong, [1]);
+  assert.deepEqual(r.unsureRight, [2]);
+  assert.deepEqual(r.traps, []);
+  assert.deepEqual(r.pairs, []);
+
+  // Un quick entregado y abierto desde el historial conserva las marcas.
+  const slots = [
+    { q: a, order: [0, 1, 2, 3], picked: wrongOf(a), sure: true },
+    { q: b, order: [0, 1, 2, 3], picked: b.answer, sure: false },
+    { q: c, order: [0, 1, 2, 3], picked: c.answer, sure: null },
+  ];
+  const e = { ...examResult(slots, '2026-12-06', 120, 'quick'), slots: savedSlots(slots) };
+  const back = replayExam(e, new Map(BANK.map((q) => [q.id, q])), {});
+  assert.ok(back?.known);
+  assert.deepEqual(
+    back.slots.map((x) => x.sure),
+    [true, false, undefined],
+  );
 });

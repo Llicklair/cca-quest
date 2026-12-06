@@ -187,7 +187,7 @@ export type ExamResult = {
 
 /**
  * Una pregunta de un simulacro hecho: cuál, en qué orden salieron sus opciones y qué elegiste.
- * `sure`: en la calibración, si marcaste que estabas seguro (true) o que dudabas (false).
+ * `sure`: si marcaste que estabas seguro (true) o que dudabas (false); en la calibración siempre, en el resto si quisiste.
  */
 export type SavedSlot = { id: string; order: number[]; picked: number | null; flag?: boolean; note?: string; sure?: boolean };
 
@@ -658,8 +658,8 @@ export type ExamDraft = {
   limit: number; // segundos totales
   flags?: boolean[]; // marcadas para revisar, como el "Flag question" del examen (no están en borradores antiguos)
   notes?: string[]; // el comentario que dejaste en cada pregunta, que sale luego en el informe
-  sure?: (boolean | null)[]; // en la calibración: seguro (true), dudo (false) o sin marcar (null)
-  shown?: boolean[]; // en la calibración: las ya corregidas, cuya respuesta ya no se puede cambiar
+  sure?: (boolean | null)[]; // seguro (true), dudo (false) o sin marcar (null); en la calibración, obligatorio
+  shown?: boolean[]; // las ya corregidas al momento (todas en la calibración), cuya respuesta ya no se puede cambiar
 };
 
 /** Nota de un simulacro. `picked` es el índice original elegido (la máscara, en las de respuesta múltiple) o null si se quedó sin contestar. */

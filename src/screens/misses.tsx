@@ -93,7 +93,8 @@ export function MissCard({
   note?: string; // el comentario que dejaste en el simulacro
   head?: string; // delante del dominio, p. ej. "P12 · ⚑" en el informe del simulacro
   // En la calibración: la frase que decide y la palabra del giro resaltadas, la trampa de lo que
-  // elegiste, si estabas seguro y, en las gemelas, el número de la otra.
+  // elegiste, si estabas seguro y, en las gemelas, el número de la otra. En el resto de simulacros,
+  // si marcaste seguro o dudo (las preguntas del banco no traen frase, giro, trampas ni gemela).
   calib?: { sure?: boolean | null; twin?: number };
 }) {
   const tx = inLang(q, lang);
