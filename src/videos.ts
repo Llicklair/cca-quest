@@ -4,13 +4,13 @@
 export type Clip = { ts: string; secs: number };
 
 export const CLIPS: Clip[] = [
-  { ts: '1.1', secs: 73 },
-  { ts: '1.2', secs: 72 },
-  { ts: '1.3', secs: 68 },
-  { ts: '1.4', secs: 69 },
-  { ts: '1.5', secs: 59 },
-  { ts: '1.6', secs: 71 },
-  { ts: '1.7', secs: 66 },
+  { ts: '1.1', secs: 76 },
+  { ts: '1.2', secs: 78 },
+  { ts: '1.3', secs: 73 },
+  { ts: '1.4', secs: 71 },
+  { ts: '1.5', secs: 62 },
+  { ts: '1.6', secs: 75 },
+  { ts: '1.7', secs: 69 },
 ];
 
 const SITE = 'https://llicklair.github.io/cca-quest';

@@ -134,15 +134,18 @@ guion, los tiempos y el motor son de Insane Marketing Studio (`videos/studio`, l
 
 ```bash
 npm install --no-save playwright-core   # además, ffmpeg y Google Chrome
-node videos/draft-voice.mjs 1.1             # la voz, en borrador (solo en Windows)
+pip install kokoro==0.9.4 soundfile        # la voz; Python 3.10-3.12, la primera vez baja el modelo
+python videos/voice.py 1.1                 # la narración y el tiempo de cada palabra
 node videos/render.mjs 1.1 stills 1,5,20   # imágenes sueltas en videos/1.1/out
 node videos/render.mjs 1.1                 # public/videos/1.1-en.mp4, y su duración
 ```
 
 Para añadir uno: su carpeta, renderizarlo y su entrada en [src/videos.ts](src/videos.ts). La voz y los subtítulos,
-que van en la imagen, están en inglés. La voz de ahora es la que trae Windows, de borrador: la definitiva se hace
-con `studio voice` (ElevenLabs), que deja los mismos archivos, y al volver a renderizar todo se ajusta a ella. Se publican con la web y la app los baja de allí, así que no pesan en la
-APK; un clip nuevo se ve en el móvil cuando la web ya está publicada.
+que van en la imagen, están en inglés. La voz es Bella (`af_bella`), de
+[Kokoro](https://huggingface.co/hexgrad/Kokoro-82M): gratis, se genera en el propio ordenador y su licencia
+(Apache 2.0) permite publicarla. Si cambia el guion o la voz, al volver a renderizar todo se ajusta. Los clips se
+publican con la web y la app los baja de allí, así que no pesan en la APK; uno nuevo se ve en el móvil cuando la
+web ya está publicada.
 
 ## Sincronizar móvil y PC
 

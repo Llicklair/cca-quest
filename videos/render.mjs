@@ -19,7 +19,7 @@ if (!/^\d\.\d$/.test(ts ?? '')) throw new Error('usage: node videos/render.mjs <
 const dir = path.join(ROOT, ts);
 const { width, height } = JSON.parse(readFileSync(path.join(dir, 'project.json'), 'utf8'));
 const voice = path.join(dir, 'audio/voice-lead.wav');
-if (!existsSync(voice)) throw new Error(`no voice yet: node videos/draft-voice.mjs ${ts}`);
+if (!existsSync(voice)) throw new Error(`no voice yet: python videos/voice.py ${ts}`);
 
 mkdirSync(path.join(dir, 'out'), { recursive: true });
 execFileSync('node', [path.join(ROOT, 'studio/build_timing.js')], { env: { ...process.env, PROJECT_DIR: dir }, stdio: 'inherit' });
