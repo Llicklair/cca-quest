@@ -154,6 +154,7 @@ export type Progress = {
   xp: number;
   cards: Record<string, Card>; // preguntas y fichas, cada una por su id
   lessons: Record<string, string>; // task statement → día en que se leyó la lección
+  videos?: Record<string, string>; // task statement → día en que se vio entero su clip; sin ninguno, ni la clave
   lang: Lang;
   theme: Theme; // oscuro o claro; de cada dispositivo, como los avisos
   streak: number; // días seguidos cumpliendo la meta, hasta goalDay
@@ -278,6 +279,7 @@ export const XP = {
   session: 10,
   perfect: 30,
   lesson: 15, // la primera vez que se lee hasta el final
+  video: 15, // la primera vez que se ve entero
   knew: 3, // ficha que ya se sabía
   again: 1, // ficha que hay que repasar
 };
@@ -462,6 +464,13 @@ export function readLesson(p: Progress, ts: string, today: string): { progress: 
   if (p.lessons[ts]) return { progress: p, gained: 0, levelUp: null };
   const { progress, levelUp } = addXp({ ...p, lessons: { ...p.lessons, [ts]: today } }, XP.lesson);
   return { progress, gained: XP.lesson, levelUp };
+}
+
+/** Marca un clip como visto; como las lecciones, solo da XP la primera vez. */
+export function watchVideo(p: Progress, ts: string, today: string): { progress: Progress; gained: number; levelUp: Level | null } {
+  if (p.videos?.[ts]) return { progress: p, gained: 0, levelUp: null };
+  const { progress, levelUp } = addXp({ ...p, videos: { ...p.videos, [ts]: today } }, XP.video);
+  return { progress, gained: XP.video, levelUp };
 }
 
 /** Repaso de una ficha: “me la sabía” la sube de caja, “otra vez” la trae mañana. */

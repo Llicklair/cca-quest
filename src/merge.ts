@@ -24,6 +24,14 @@ function union<T>(a: Record<string, T>, b: Record<string, T>, pick: (x: T | unde
   return out;
 }
 
+// De dos días, el primero.
+const first = (a: string | undefined, b: string | undefined) => (a && b ? (a < b ? a : b) : (a ?? b)!);
+
+/** Los clips vistos en cualquiera de los dos. Sin ninguno, ni la clave, por lo mismo que chatOf. */
+function videosOf(a: Shared, b: Shared): Pick<Progress, 'videos'> {
+  return a.videos || b.videos ? { videos: union(a.videos ?? {}, b.videos ?? {}, first) } : {};
+}
+
 /**
  * Une el progreso local con el que llega del otro dispositivo. Los avisos se quedan como
  * están en este dispositivo. Si se estudió en los dos sin sincronizar, la XP se queda con el
@@ -58,7 +66,8 @@ export function merge(local: Progress, remote: Shared): Progress {
   return {
     xp: Math.max(local.xp, remote.xp),
     cards: union(local.cards, remote.cards, (a, b) => pickCard(a, b, remoteNewer)),
-    lessons: union(local.lessons, remote.lessons, (a, b) => (a && b ? (a < b ? a : b) : (a ?? b)!)),
+    lessons: union(local.lessons, remote.lessons, first),
+    ...videosOf(local, remote),
     lang: newer.lang,
     theme: local.theme,
     streak: goalFrom.streak,

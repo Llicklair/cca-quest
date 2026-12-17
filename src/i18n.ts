@@ -5,7 +5,7 @@ import { EXAM_LEVEL_60_LABEL, EXAM_LEVEL_LABEL, type Lang } from './game.ts';
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 const en = {
-  tabs: { play: 'play', learn: 'learn', cards: 'cards', grep: 'grep', config: 'config' },
+  tabs: { play: 'play', learn: 'learn', videos: 'videos', grep: 'grep', config: 'config' },
 
   // inicio
   tagline: 'claude certified architect · foundations',
@@ -103,10 +103,27 @@ const en = {
   missedTomorrow: '// the ones you missed come back tomorrow',
   anotherDeck: '▶ ANOTHER DECK',
   deck: 'deck',
-  deckLine: (fresh: number, mastered: number, total: number) => ` · ${fresh} new · ${mastered} mastered · ${total} total`,
   startDeck: (n: number) => `▶ START DECK (${n})`,
   byDomain: 'by domain',
-  gradeHint: 'tap to flip, grade yourself honestly',
+
+  // vídeos
+  videosLine: (seen: number, total: number) => `${seen}/${total} watched · one short story per lesson`,
+  watchNext: (ts: string) => `▶ WATCH ${ts}`,
+  watchAgain: (ts: string) => `↻ WATCH ${ts} AGAIN`,
+  noClip: (n: number) => `${plural(n, 'card', 'cards')}`,
+  videosNote: '// more clips are on the way. a lesson without one opens its cards.',
+  playClip: 'play',
+  pauseClip: 'pause',
+  back5: '↺ 5s',
+  sound: (on: boolean) => `♪ ${on ? 'on' : 'off'}`,
+  clipLoading: '// loading the clip…',
+  clipError: '// the clip did not load. check your connection.',
+  clipRetry: '↻ TRY AGAIN',
+  clipDone: 'clip done',
+  clipRecall: '// now without the video: can you say it yourself?',
+  recall: (n: number) => `▶ RECALL IT (${plural(n, 'card', 'cards')})`,
+  replay: '↺ WATCH AGAIN',
+  backToVideos: '$ cd ~/videos',
 
   // glosario
   search: 'search term…',
@@ -408,7 +425,7 @@ const en = {
 export type Strings = typeof en;
 
 const es: Strings = {
-  tabs: { play: 'jugar', learn: 'aprender', cards: 'fichas', grep: 'buscar', config: 'ajustes' },
+  tabs: { play: 'jugar', learn: 'aprender', videos: 'vídeos', grep: 'buscar', config: 'ajustes' },
 
   tagline: 'claude certified architect · foundations',
   player: 'jugador',
@@ -500,10 +517,26 @@ const es: Strings = {
   missedTomorrow: '// las que fallaste vuelven mañana',
   anotherDeck: '▶ OTRO MAZO',
   deck: 'mazo',
-  deckLine: (fresh, mastered, total) => ` · ${fresh} nuevas · ${mastered} dominadas · ${total} en total`,
   startDeck: (n) => `▶ EMPEZAR MAZO (${n})`,
   byDomain: 'por dominio',
-  gradeHint: 'toca para girar y puntúate con sinceridad',
+
+  videosLine: (seen, total) => `${seen}/${total} vistos · una historia corta por lección`,
+  watchNext: (ts) => `▶ VER ${ts}`,
+  watchAgain: (ts) => `↻ VER ${ts} OTRA VEZ`,
+  noClip: (n) => `${plural(n, 'ficha', 'fichas')}`,
+  videosNote: '// habrá más clips. una lección que aún no tiene abre sus fichas. la voz y los subtítulos van en inglés, como el examen.',
+  playClip: 'reproducir',
+  pauseClip: 'pausar',
+  back5: '↺ 5s',
+  sound: (on) => `♪ ${on ? 'sí' : 'no'}`,
+  clipLoading: '// cargando el clip…',
+  clipError: '// el clip no se ha cargado. mira tu conexión.',
+  clipRetry: '↻ REINTENTAR',
+  clipDone: 'clip terminado',
+  clipRecall: '// ahora sin el vídeo: ¿lo sabrías explicar?',
+  recall: (n) => `▶ RECORDARLO (${plural(n, 'ficha', 'fichas')})`,
+  replay: '↺ VERLO OTRA VEZ',
+  backToVideos: '$ cd ~/videos',
 
   search: 'buscar término…',
   all: 'todo',

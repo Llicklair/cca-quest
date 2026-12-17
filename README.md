@@ -70,7 +70,11 @@ Con pinta de terminal (JetBrains Mono, verde fósforo sobre negro) y cinco pesta
   se recorre paso a paso o una comparación de dos enfoques con pestañas ("míralo"), y un ejercicio de
   clasificar casos, de fácil a difícil, con corrección al momento ("pruébalo"). Los términos del glosario
   se pueden tocar dentro de la lección para ver su definición.
-- **`cards`**: 140 fichas para girar y puntuarse uno mismo, con repetición espaciada.
+- **`videos`**: clips verticales de alrededor de un minuto, uno por lección (de momento, los del dominio 1). Cada uno
+  cuenta una historia dibujada, con narrador y subtítulos: qué falla, por qué y cómo se hace bien. Al acabar, las
+  fichas de esa lección preguntan lo mismo sin el vídeo delante. Las lecciones sin clip abren directamente sus fichas, y
+  desde aquí se repasa también el mazo entero: 146 fichas para girar y puntuarse uno mismo, con repetición
+  espaciada. Ver [Vídeos](#vídeos).
 - **`grep`**: glosario de 68 términos del examen con buscador y filtro por dominio.
 - **`config`**: hora del recordatorio, idioma de la teoría y reinicio del progreso.
 
@@ -120,6 +124,48 @@ npx tsc --noEmit
 npx expo lint
 npm run web         # probar en el navegador (sin avisos ni vibración)
 ```
+
+## Vídeos
+
+Cada clip es una página que se pinta fotograma a fotograma y siempre sale igual. Está en `videos/<ts>/`: el guion
+([script.md](videos/1.1/script.md), con marcas `{#así}` en las palabras donde pasa algo) y la animación
+([video.html](videos/1.1/video.html)), con las piezas de [videos/lib/dots.js](videos/lib/dots.js). El formato del
+guion, los tiempos y el motor son de Insane Marketing Studio (`videos/studio`, licencia MIT).
+
+```bash
+npm install --no-save playwright-core   # además, ffmpeg y Google Chrome
+pip install kokoro==0.9.4 soundfile        # la voz; Python 3.10-3.12, la primera vez baja el modelo
+python videos/voice.py 1.1                 # la narración y el tiempo de cada palabra
+node videos/render.mjs 1.1 stills 1,5,20   # imágenes sueltas en videos/1.1/out
+node videos/render.mjs 1.1                 # public/videos/1.1-en.mp4, y su línea de src/videos.ts
+```
+
+Para añadir uno: su carpeta, renderizarlo y su entrada en [src/videos.ts](src/videos.ts). La voz y los subtítulos,
+que van en la imagen, están en inglés. La voz es Bella (`af_bella`), de
+[Kokoro](https://huggingface.co/hexgrad/Kokoro-82M): gratis, se genera en el propio ordenador y su licencia
+(Apache 2.0) permite publicarla. Si cambia el guion o la voz, al volver a renderizar todo se ajusta. Los clips no
+van dentro de la app: la web y el móvil los bajan de donde estén.
+
+### Dónde se guardan
+
+Mientras `STORE` esté vacío en [src/videos.ts](src/videos.ts), se publican con la web, desde `public/videos`. Para
+pasarlos a Supabase Storage y que no engorden el repo:
+
+1. Pegar [supabase/videos.sql](supabase/videos.sql) en el SQL Editor del proyecto: crea un bucket público para MP4.
+2. Crear una clave secreta en el panel (Settings → API Keys) y un `.env.videos.local`, que git ignora, con
+   `SUPABASE_URL=https://<proyecto>.supabase.co` y `SUPABASE_SECRET_KEY=sb_secret_…`.
+3. `node --env-file=.env.videos.local videos/upload.mjs`: los sube, comprueba que se pueden ver y da el valor de `STORE`.
+4. Poner ese valor en `STORE`, probarlo, y entonces quitar los MP4 de git y añadir `public/videos/` al `.gitignore`.
+
+Para un clip nuevo o cambiado: renderizarlo, poner su línea en `src/videos.ts` y volver a lanzar el paso 3. Las
+versiones viejas no se borran solas, porque las apps sin actualizar las siguen pidiendo.
+
+Cuánto cabe en el plan gratuito: 1 GB de archivos, de sobra para las 30 lecciones (unos 230 MB), y 10 GB de
+descargas al mes (5 con caché y 5 sin ella), unas 40 personas viendo las 30 lecciones en el mejor caso. Ese límite
+es de toda la organización de Supabase: en el mismo proyecto que la sincronización, si los vídeos lo agotan también
+puede dejar de ir la sincronización. Conviene mirar el consumo y, si crece, pasar al plan Pro (250 GB de cada) o
+llevarlos a otro sitio: basta con cambiar `STORE`. En un proyecto gratuito solo para vídeos no se comparte el límite
+si está en otra organización, pero Supabase pausa los proyectos con poca actividad en la base de datos.
 
 ## Sincronizar móvil y PC
 

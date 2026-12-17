@@ -42,3 +42,9 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# clips: what render.mjs regenerates
+videos/*/out/
+videos/*/timing.js
+videos/*/audio/
+videos/*/timing/

@@ -10,7 +10,8 @@
     "ios": {
       "bundleIdentifier": "com.theagilemonkeys.ccaquest",
       "icon": "./assets/icon-ios.png",
-      "supportsTablet": false,
+      "supportsTablet": true,
+      "requireFullScreen": true,
       "config": {
         "usesNonExemptEncryption": false
       }
@@ -47,7 +48,8 @@
           "cameraPermission": "CCA Quest uses the camera to scan the QR code that links your computer.",
           "recordAudioAndroid": false
         }
-      ]
+      ],
+      "expo-video"
     ]
   }
 }

@@ -1,0 +1,179 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>1.3</title>
+<link rel="stylesheet" href="../lib/dots.css">
+<div id="set"></div>
+<canvas id="bg" width="1080" height="1920"></canvas>
+<div id="stage"></div>
+<div id="caps"></div><div id="flash"></div><div id="fade"></div>
+<script src="timing.js"></script>
+<script src="../studio/engine.js"></script>
+<script src="../lib/dots.js"></script>
+<script>
+const DET = [amber, pink], STARS = [[180, 300], [380, 190], [560, 330], [740, 210], [900, 340]];
+function clue(x, y, k = 1, i = 0) {
+  if (k <= 0) return;
+  solid(() => { for (let n = 0; n < 10; n++) { const a = n / 10 * 6.283 - 1.57, q = 26 * k * (n % 2 ? 0.55 : 1.25); o[n ? 'lineTo' : 'moveTo'](x + Math.cos(a) * q, y + Math.sin(a) * q); } o.closePath(); }, [cyan, amber, pink][i % 3], x, y, 32 * k, { hi: Math.min(1, k + 0.1), lo: 0.7 });
+}
+function paper(x, y, s) {
+  solid(block(x - 70 * s, y - 90 * s, 140 * s, 180 * s, 10), white, x, y, 120 * s, { lo: 0.7 });
+  for (let i = 0; i < 5; i++) line([[x - 48 * s, y + (i * 28 - 55) * s], [x + (48 - (i * 23) % 40) * s, y + (i * 28 - 55) * s]], 8 * s, '#000');
+}
+function key(x, y, s) {
+  line([[x, y], [x + 230 * s, y]], 30 * s, amber);
+  line([[x + 170 * s, y], [x + 170 * s, y + 55 * s]], 26 * s, amber); line([[x + 222 * s, y], [x + 222 * s, y + 70 * s]], 26 * s, amber);
+  ring(x - 60 * s, y, 62 * s, amber, 1, 32 * s);
+}
+
+// 1 · A night's work, and a writer with nothing in its folder.
+shot(0, 'the night', t => stage(() => {
+  ground();
+  moon(880, 130, 70);
+  DET.forEach((color, i) => {
+    const a = t * (i ? 1.1 : 0.9) + i * 2, x = (i ? 700 : 380) + Math.sin(a) * 170, dir = Math.cos(a) > 0 ? 1 : -1;
+    beam(x + 30 * dir, 620, -Math.PI / 2 + 0.35 * dir, 560, 0.5, color, 0.6);
+    robot(x, 960, 0.85, t, { color, dir, walk: 1 });
+  });
+  STARS.forEach(([x, y], i) => clue(x, y, 0.25 + 0.9 * ease(t, c('clues') + i * 0.22, 0.3, E.back), i));
+}), { hard: true });
+shot(c('writer'), 'the morning', t => {
+  const up = ease(t, W('writer', 6), 0.3), p = ease(t, c('folder'), 0.6, E.inOut);
+  stage(() => {
+    ground();
+    sun(880, 170, 70, t);
+    robot(330, 960, 1.2, t, { color: white, eyes: up, light: 0.5 + 0.5 * up });
+    zzz(500, 330, t, 1 - up);
+    folder(760, 960, 1.2, { open: ease(t, W('folder', 1), 0.5, E.back) });
+    if (t > c('empty')) ask(790, 660, 170, red, ease(t, c('empty'), 0.3));
+  }, camTo(CAM, { x: 740, y: 760, z: 1.5 }, p));
+});
+shot(c('invent'), 'made up', t => stage(() => {
+  ground();
+  robot(330, 960, 1.15, t, { color: white, arms: 0.5 });
+  bubble(400, 180, ['The butler did it...', 'I think?'], 340, { k: pop(t, c('invent') + 0.2) });
+  DET.forEach((color, i) => robot(740 + i * 200, 960, 0.75, t, { color, dir: -1 }));
+  if (t > W('invent', 2)) [740, 940].forEach(x => ask(x, 570, 90));
+}));
+
+// 2 · Inside a dome of glass nothing gets in but the prompt.
+shot(c('why'), 'no memory', t => {
+  const dome = ease(t, c('memory') + 0.2, 0.6), out = ease(t, c('glass'), 0.4), got = ease(t, c('prompt') + 1.5, 0.3);
+  stage(() => {
+    ground();
+    robot(540, 900, 1.05, t, { color: white, eyes: Math.max(1 - dome * 0.85, got), light: Math.max(1 - 0.5 * dome, got) });
+    ring(540, 640, 330 * dome, cyan, 0.8 * dome, 14);
+    if (out) {
+      robot(105, 960, 0.62, t, { light: out }); robot(975, 960, 0.62, t, { color: amber, dir: -1, light: out });
+      for (let i = 0; i < 6; i++) {
+        const q = (t * 0.9 + i / 6) % 1, side = i % 2 ? 1 : -1, d = q < 0.5 ? lerp(560, 350, q * 2) : lerp(350, 500, q * 2 - 1);
+        clue(540 + side * d, 560 - i * 60 + (q > 0.5 ? (q - 0.5) * 300 : 0), out * (q > 0.5 ? 1.5 - q : 1), i);
+      }
+    }
+    fly(t, c('prompt') + 0.2, 1.3, [540, -60], [540, 640], (x, y, p) => envelope(x, y, 1.5 - 0.5 * p), { arc: 0 });
+    sparks(540, 600, t, c('prompt') + 1.5, white);
+    slip(540, 170, 'prompt', cyan, { size: 64, k: pop(t, W('prompt', 8)) });
+  });
+});
+
+// 3 · The key, both at once, a tag on every clue, and a full folder.
+shot(c('right'), 'the key', t => {
+  const p = ease(t, c('key') + 0.3, 0.6, E.back);
+  stage(() => {
+    ground();
+    if (p > 0) { ring(540, 330, 240 + 12 * Math.sin(t * 5), amber, 0.35 * p); key(540 - 70 * p, 320 - 10 * Math.sin(t * 3), 1.1 * p); }
+    robot(540, 960, 1.1, t, { arms: p });
+    slip(540, 130, 'Task', amber, { size: 72, k: pop(t, W('key', 11)) });
+    slip(540, 1010, 'allowedTools', green, { size: 56, k: pop(t, W('allowed', 4)) });
+  });
+});
+shot(c('both'), 'side by side', t => {
+  const wake = ease(t, c('both') + 1.5, 0.3), go = t > c('parallel');
+  stage(() => {
+    ground();
+    robot(540, 960, go ? 0.7 : 1, t, { arms: 1 - ease(t, c('both') + 1.4, 0.4) });
+    DET.forEach((color, i) => {
+      const side = i ? 1 : -1, x = 540 + side * 350;
+      if (go) beam(x, 640, -Math.PI / 2 + Math.sin(t * 3) * 0.4, 560, 0.5, color, 0.6);
+      robot(x, 960, 0.95, t, { color, dir: -side, eyes: wake, light: 0.4 + 0.6 * wake, walk: go ? 1 : 0 });
+      zzz(x + 20, 430, t, 1 - wake);
+      fly(t, c('both') + 0.6, 0.9, [540 + side * 80, 560], [x, 560], (a, b) => envelope(a, b), { arc: 220 });
+      if (!go) slip(x, 300, 'Task', amber, { size: 56, k: pop(t, c('both') + 1.5) });
+      else for (let k = 0; k < 4; k++) clue(x - 120 + k * 80, 250 + (k % 2) * 90, 1.3 * ease(t, c('parallel') + 0.3 + k * 0.3, 0.3, E.back), k);
+    });
+  });
+});
+shot(c('tags'), 'the tags', t => stage(() => {
+  const go = t > c('fill');
+  if (go) { ground(); folder(540, 960, 1.5, { open: 1, full: prog(t, c('fill') + 0.4, c('fill') + 2.3) }); }
+  ['web page', 'report.pdf', 'page 12'].forEach((text, i) => {
+    const x = 200 + i * 340, color = [cyan, amber, pink][i], w = W('tags', [8, 10, 12][i]);
+    if (!go) {
+      clue(x, 400, 3.8 * ease(t, c('tags') + i * 0.2, 0.4, E.back), i);
+      if (t > w) line([[x, 540], [x, 680]], 8, tone(white, 0.8));
+      slip(x, 710, text, color, { size: 42, k: pop(t, w) });
+    } else if (t < c('fill') + 0.15 + i * 0.5) { clue(x, 400, 3.8, i); slip(x, 600, text, color, { size: 42 }); }
+    else fly(t, c('fill') + 0.15 + i * 0.5, 0.8, [x, 400], [540, 720], (a, b, p) => { clue(a, b, 3.8 - 2.4 * p, i); slip(a, b + 200 - 120 * p, text, color, { size: 42, k: 1 - 0.5 * p }); }, { arc: 120 });
+  });
+}));
+shot(c('report'), 'the report', t => stage(() => {
+  ground();
+  robot(540, 960, 1.1, t, { color: white, arms: 1 });
+  paper(540, 250, 1.8 * pop(t, c('report')));
+  for (let i = 0; i < 4; i++) {
+    const w = W('report', 3 + i), x = i % 2 ? 850 : 230, y = 140 + (i >> 1) * 210;
+    if (t > w) { dotted(x, y, i % 2 ? 670 : 410, 200 + (i >> 1) * 90, tone(white, 0.8), t, 6, 26); clue(x, y, 2 * pop(t, w), i); }
+  }
+  sparks(540, 300, t, c('report') + 0.2, green, 36);
+}));
+
+// 4 · Three mistakes.
+shot(c('traps'), 'three mistakes', (t, a) => stage(() => doors(t, a, 'ABC')));
+shot(c('t1'), 'A · in line', (t, a, b) => stage(() => {
+  const on = Math.floor(prog(t, a, b) * 3.99);
+  ground();
+  [amber, pink, white].forEach((color, i) => {
+    const x = 220 + i * 320, me = i === Math.min(2, on);
+    if (me) beam(x, 60, Math.PI / 2, 900, 0.32, color, 0.5);
+    robot(x, 960, 1, t, { color, walk: me ? 1 : 0, eyes: me ? 1 : 0.1, light: me ? 1 : 0.35 });
+    if (i > on) zzz(x + 40, 420, t + i * 0.3, 0.8);
+  });
+}));
+shot(c('t2'), 'B · no tags', t => stage(() => {
+  const off = ease(t, c('x2') - 0.2, 0.5);
+  ground();
+  robot(540, 960, 1, t, { color: white, dir: Math.sin(t * 5) > 0 ? 1 : -1 });
+  for (let i = 0; i < 6; i++) {
+    const x = 130 + i * 164, y = 260 + (i % 2) * 130;
+    clue(x, y, 2, i);
+    slip(x, y + 100 + off * 700, ['p. 3', 'web', 'p. 12', 'pdf', 'web', 'p. 7'][i], grey, { size: 32, light: 1 - off, rot: off * (i % 2 ? 1 : -1) });
+    if (off > 0.5) ask(x, y - 100, 80, red, off);
+  }
+}));
+shot(c('t3'), 'C · step by step', t => {
+  const free = t > c('x3'), p = ease(t, c('x3') + 0.4, 1.7, E.inOut);
+  const x = free ? lerp(470, 830, p) : 130 + prog(t, c('t3'), c('t3') + 1.2) * 340;
+  stage(() => {
+    flag(860, 960, 620, t, 'goal', green, { up: free ? ease(t, c('x3'), 0.4) : 0, size: 46 });
+    solid(block(590, 560, 90, 400, 12), red, 630, 700, 300, { hi: 0.8 });
+    ground();
+    over(() => [1, 2, 3, 4].forEach((n, i) => label(String(n), 130 + i * 115, 1020, { size: 60, color: free ? '#59635E' : white })));
+    if (free) for (let q = 0; q < p; q += 0.06) { o.fillStyle = tone(green, 0.8); o.beginPath(); o.arc(lerp(470, 830, q), 800 - Math.sin(q * Math.PI) * 560, 8, 0, 7); o.fill(); }
+    robot(x, 960 - (free ? Math.sin(p * Math.PI) * 560 : 0), 0.75, t, { color: amber, walk: p < 1 ? 1 : 0, arms: p >= 1 ? 1 : 0 });
+  });
+});
+
+// 5 · Look inside first.
+shot(c('final'), 'the folder', t => {
+  const on = ease(t, c('last') + 2, 0.3);
+  stage(() => {
+    ground();
+    robot(200, 960, 1, t);
+    robot(890, 960, 1, t, { color: white, dir: -1, eyes: on, light: 0.4 + 0.6 * on });
+    zzz(900, 400, t, 1 - on);
+    folder(540, 960, 1.1, { open: ease(t, W('final', 7), 0.5, E.back), full: prog(t, c('last') + 0.3, c('last') + 1.7) });
+    for (let i = 0; i < 4; i++) fly(t, c('last') + i * 0.35, 0.6, [260, 600], [540, 780], (x, y) => clue(x, y, 2, i), { arc: 220 });
+  });
+});
+setEnding(c('final'), window.TIMING.lastWordEnd + 1.8 - c('final'), 0.6, 0.5);
+ready();
+</script>
