@@ -166,7 +166,7 @@ function ClipView({
   const [muted, setMuted] = useState(false);
   const [box, setBox] = useState({ w: 0, h: 0 });
 
-  const player = useVideoPlayer({ uri: clipUrl(clip.ts, WEB_BASE), useCaching: true }, (v) => {
+  const player = useVideoPlayer({ uri: clipUrl(clip, WEB_BASE), useCaching: true }, (v) => {
     v.timeUpdateEventInterval = 0.1;
   });
   // Aquí y no al crearlo: en la web, play() solo llega a los vídeos que ya están en pantalla.

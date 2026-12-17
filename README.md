@@ -137,15 +137,35 @@ npm install --no-save playwright-core   # además, ffmpeg y Google Chrome
 pip install kokoro==0.9.4 soundfile        # la voz; Python 3.10-3.12, la primera vez baja el modelo
 python videos/voice.py 1.1                 # la narración y el tiempo de cada palabra
 node videos/render.mjs 1.1 stills 1,5,20   # imágenes sueltas en videos/1.1/out
-node videos/render.mjs 1.1                 # public/videos/1.1-en.mp4, y su duración
+node videos/render.mjs 1.1                 # public/videos/1.1-en.mp4, y su línea de src/videos.ts
 ```
 
 Para añadir uno: su carpeta, renderizarlo y su entrada en [src/videos.ts](src/videos.ts). La voz y los subtítulos,
 que van en la imagen, están en inglés. La voz es Bella (`af_bella`), de
 [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M): gratis, se genera en el propio ordenador y su licencia
-(Apache 2.0) permite publicarla. Si cambia el guion o la voz, al volver a renderizar todo se ajusta. Los clips se
-publican con la web y la app los baja de allí, así que no pesan en la APK; uno nuevo se ve en el móvil cuando la
-web ya está publicada.
+(Apache 2.0) permite publicarla. Si cambia el guion o la voz, al volver a renderizar todo se ajusta. Los clips no
+van dentro de la app: la web y el móvil los bajan de donde estén.
+
+### Dónde se guardan
+
+Mientras `STORE` esté vacío en [src/videos.ts](src/videos.ts), se publican con la web, desde `public/videos`. Para
+pasarlos a Supabase Storage y que no engorden el repo:
+
+1. Pegar [supabase/videos.sql](supabase/videos.sql) en el SQL Editor del proyecto: crea un bucket público para MP4.
+2. Crear una clave secreta en el panel (Settings → API Keys) y un `.env.videos.local`, que git ignora, con
+   `SUPABASE_URL=https://<proyecto>.supabase.co` y `SUPABASE_SECRET_KEY=sb_secret_…`.
+3. `node --env-file=.env.videos.local videos/upload.mjs`: los sube, comprueba que se pueden ver y da el valor de `STORE`.
+4. Poner ese valor en `STORE`, probarlo, y entonces quitar los MP4 de git y añadir `public/videos/` al `.gitignore`.
+
+Para un clip nuevo o cambiado: renderizarlo, poner su línea en `src/videos.ts` y volver a lanzar el paso 3. Las
+versiones viejas no se borran solas, porque las apps sin actualizar las siguen pidiendo.
+
+Cuánto cabe en el plan gratuito: 1 GB de archivos, de sobra para las 30 lecciones (unos 230 MB), y 10 GB de
+descargas al mes (5 con caché y 5 sin ella), unas 40 personas viendo las 30 lecciones en el mejor caso. Ese límite
+es de toda la organización de Supabase: en el mismo proyecto que la sincronización, si los vídeos lo agotan también
+puede dejar de ir la sincronización. Conviene mirar el consumo y, si crece, pasar al plan Pro (250 GB de cada) o
+llevarlos a otro sitio: basta con cambiar `STORE`. En un proyecto gratuito solo para vídeos no se comparte el límite
+si está en otra organización, pero Supabase pausa los proyectos con poca actividad en la base de datos.
 
 ## Sincronizar móvil y PC
 

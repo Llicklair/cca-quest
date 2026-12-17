@@ -8,6 +8,7 @@
 // The script format, the timing and the engine are Insane Marketing Studio's (videos/studio, MIT). Its own renderer
 // is 16:9 only, hence this one.
 import { execFileSync, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
@@ -56,8 +57,8 @@ if (mode === 'stills') {
   }
   ff.stdin.end();
   if (await new Promise((r) => ff.on('close', r))) throw new Error('ffmpeg failed');
-  console.log(out);
+  const v = createHash('sha256').update(readFileSync(out)).digest('hex').slice(0, 8);
+  console.log(`${out}\nsrc/videos.ts: { ts: '${ts}', secs: ${Math.round(info.dur)}, v: '${v}' },`);
 }
 if (errors.length) throw new Error(`page errors: ${errors}`);
-console.log(`secs: ${Math.round(info.dur)}`);
 await browser.close();
