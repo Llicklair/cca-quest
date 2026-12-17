@@ -1,4 +1,5 @@
 <!doctype html>
+<html lang="en">
 <meta charset="utf-8">
 <title>1.4</title>
 <link rel="stylesheet" href="../lib/dots.css">
@@ -117,6 +118,14 @@ shot(c('human'), 'the handoff', t => {
   });
 });
 
+tipShot(c('tip'), 'the tip', t => {
+  const b = ease(t, c('code2'), 0.4, E.in), no = pop(t, W('code2', 4));
+  sign(250, 620, RULE, { s: 0.95, light: 1 - 0.5 * clamp(no) });
+  if (no > 0) nope(250, 620, 2 * no);
+  gate(760, 1 - b);
+  if (b >= 1) ring(760, 620, 260 + 12 * Math.sin(t * 7), green, 0.8);
+});
+
 // 5 · A bigger sign is still a sign.
 shot(c('traps'), 'better signs', t => {
   const big = ease(t, c('x1'), 0.4, E.back), pics = ease(t, c('t2') + 0.2, 0.4, E.back);
@@ -134,6 +143,17 @@ shot(c('traps'), 'better signs', t => {
     for (const k of ['x1', 'x2']) { const q = walkTo(t, c(k) - 0.1, 1.6, -220, 1300); if (q.walk) thief(q.x, 1010, 0.75, t); }
   });
 });
+shot(c('t3'), 'C · who picks the tools', t => {
+  const swap = ease(t, c('x3'), 0.4), i = Math.floor(t * 4) % 2;
+  stage(() => {
+    ground();
+    robot(540, 960, 1, t, { color: cyan, dir: i ? 1 : -1, arms: 0.4 });
+    if (!swap) { slip(250, 330, 'get_customer', i ? grey : green, { size: 46 }); slip(800, 330, 'process_refund', i ? amber : grey, { size: 46 }); return; }
+    const late = ease(t, W('x3', 4), 0.5, E.inOut);                 // both are there, in the wrong order
+    slip(540, lerp(160, 290, 0), 'process_refund', amber, { size: 50, k: swap }); slip(540, 340, 'get_customer', green, { size: 50, k: swap });
+    over(() => { label('1', 250, 160, { size: 80, color: red, alpha: late }); label('2', 250, 340, { size: 80, color: red, alpha: late }); });
+  });
+});
 shot(c('final'), 'build the gate', t => {
   const hit = c('last') + 0.35, d = ease(t, c('last'), 0.35, E.in), q = walkTo(t, c('final'), 2.6, -200, 200);
   stage(() => {
@@ -146,6 +166,11 @@ shot(c('final'), 'build the gate', t => {
     if (p > 0 && p < 1) for (let i = 0; i < 12; i++) { o.fillStyle = tone(grey, 1 - p); o.beginPath(); o.arc(540 + (i - 5.5) * 50 * (1 + p), 950 - Math.sin(p * 3) * 60, 14, 0, 7); o.fill(); }
   });
 });
+tip(c('hint'), c('gate') - 0.1);
+tip(c('tip'), c('traps') - 0.1);
+trap(c('t1'), c('x1') - 0.22, c('t2') - 0.1);
+trap(c('t2'), c('x2') - 0.22, c('t3') - 0.1);
+trap(c('t3'), c('x3') - 0.22, c('final') - 0.1);
 setEnding(c('final'), window.TIMING.lastWordEnd + 2 - c('final'), 0.6, 0.5);
 ready();
 </script>

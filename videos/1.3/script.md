@@ -14,7 +14,7 @@ A detective wakes up with an empty folder: a subagent only knows what its prompt
 **2 · No memory**
 {#why}What happened? {#memory}A subagent wakes up with no memory. {#glass}It can't see what the others found, and it inherits nothing from its boss.
 
-{#prompt}It only knows what you put in its prompt.
+{#prompt}It only knows what you put in its prompt. {#hint}Hold on to that.
 
 **3 · The full folder**
 {#right}Now let's do it right. {#key}First, the boss needs the key that wakes up helpers: the Task tool, {#allowed}on its list of allowedTools.
@@ -25,8 +25,11 @@ A detective wakes up with an empty folder: a subagent only knows what its prompt
 
 {#report}This time, the report can prove every word.
 
-**4 · The shortcuts**
-{#traps}On the exam, watch for three mistakes.
+**4 · The tip**
+{#tip}Here's a tip for the exam. Ask two questions. {#q1}Can the boss use the Task tool? {#q2}And does the prompt carry everything the helper needs?
+
+**5 · The traps**
+{#traps}Now, the traps. {#dare}Spot each one before it snaps.
 
 {#t1}Wake one helper per turn? {#x1}Then they wait in line, one after another.
 
@@ -34,5 +37,5 @@ A detective wakes up with an empty folder: a subagent only knows what its prompt
 
 {#t3}Dictate every single step? {#x3}Give them the goal, and let them find the way.
 
-**5 · The folder**
+**6 · The folder**
 {#final}So before you wake a helper, look inside its folder. {#last}If it isn't in there, the helper doesn't know it.

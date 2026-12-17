@@ -124,7 +124,7 @@ export function Videos({
                   <Txt bold>{l.ts}</Txt>
                   <Rich text={l.title[L]} style={{ flex: 1 }} color={clip && !done ? c.text : c.muted} />
                   <Txt size={12} color={clip ? c.text : c.muted}>
-                    {clip ? clock(clip.secs) : T.noClip(cardsOf(l.ts).length)}
+                    {clip ? `${clip.lang} ${clock(clip.secs)}` : T.noClip(cardsOf(l.ts).length)}
                   </Txt>
                 </Pressable>
               );

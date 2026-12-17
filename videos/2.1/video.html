@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>2.1</title>
+<link rel="stylesheet" href="../lib/dots.css">
+<div id="set"></div>
+<canvas id="bg" width="1080" height="1920"></canvas>
+<div id="stage"></div>
+<div id="caps"></div><div id="flash"></div><div id="fade"></div>
+<script src="timing.js"></script>
+<script src="../studio/engine.js"></script>
+<script src="../lib/dots.js"></script>
+<script>
+// A tool: a crate with its label. rows: how many lines are written on it (0..4); inside: what comes out when it opens.
+function crate(x, y, s, { color = grey, rows = 0.6, open = 0, light = 1, icon, inside } = {}) {
+  if (inside && open > 0) inside(x, y - 250 * s - 190 * s * open);
+  at(x, y, s, () => {
+    solid(block(-160, -300, 320, 300, 18), color, -50, -190, 260, { hi: 0.62 * light });
+    for (const k of [-135, 135]) line([[k, -290], [k, -10]], 6, tone(color, 0.16 * light));
+    o.save(); o.translate(-175, -300); o.rotate(-open * 1.1);
+    solid(block(0, -46, 350, 50, 14), color, 120, -20, 240, { hi: 0.9 * light });
+    o.restore();
+    tag(0, -150, 1, rows, { light, icon });
+  });
+}
+// The label itself. Few rows: almost blank.
+function tag(x, y, s, rows, { light = 1, icon } = {}) {
+  at(x, y, s, () => {
+    solid(block(-112, -86, 224, 172, 12), white, 0, 0, 240, { hi: light, lo: 0.75 });
+    for (let i = 0; i < 4; i++) {
+      const k = clamp(rows - i), x0 = icon ? -18 : -86;
+      if (k > 0) line([[x0, -54 + i * 36], [x0 + (icon ? 104 : 172 - i * 22) * k, -54 + i * 36]], 12, '#000');
+    }
+    if (icon) icon(-64, 0);
+  });
+}
+const parcel = (x, y, s = 1) => {
+  solid(block(x - 80 * s, y - 70 * s, 160 * s, 140 * s, 12), amber, x - 20, y - 20, 130 * s);
+  line([[x, y - 62 * s], [x, y + 62 * s]], 20 * s, red); line([[x - 72 * s, y], [x + 72 * s, y]], 20 * s, red);
+};
+const idcard = (x, y, s = 1) => {
+  solid(block(x - 95 * s, y - 62 * s, 190 * s, 124 * s, 14), cyan, x - 20, y - 20, 150 * s);
+  o.fillStyle = '#000'; o.beginPath(); o.arc(x - 48 * s, y - 16 * s, 20 * s, 0, 7); o.fill(); o.beginPath(); o.arc(x - 48 * s, y + 42 * s, 32 * s, Math.PI, 0); o.fill();
+  for (const k of [-22, 6, 34]) line([[x + 4 * s, y + k * s], [x + 74 * s, y + k * s]], 10 * s, '#000');
+};
+const who = (x, y) => { o.fillStyle = '#000'; o.beginPath(); o.arc(x, y - 24, 22, 0, 7); o.fill(); o.beginPath(); o.arc(x, y + 44, 36, Math.PI, 0); o.fill(); };
+const pack = (x, y) => { o.fillStyle = '#000'; o.beginPath(); o.roundRect(x - 34, y - 32, 68, 64, 6); o.fill(); line([[x, y - 26], [x, y + 26]], 9, white); line([[x - 28, y], [x + 28, y]], 9, white); };
+const A = 290, B = 790; // where the two crates stand
+const blanks = (t, k) => { if (k > 0) for (const x of [A, B]) ring(x, 787, 165 + 10 * Math.sin(t * 6), red, k, 10); };
+
+// 1 · Marta asks; two crates with the same label; a guess.
+shot(0, 'Marta', t => {
+  const e = ease(t, c('go') - 0.2, 0.6, E.inOut), r = walkTo(t, c('go'), 1.5, 700, 1300);
+  stage(() => {
+    ground();
+    person(lerp(540, 280, e), 960, lerp(1.6, 1.2, e), t, { mood: -0.3 });
+    if (t > c('go') - 0.3) robot(r.x, 960, 1.1 * ease(t, c('go') - 0.3, 0.3, E.back), t, r);
+    bubble(lerp(540, 330, e), 200, ['¿Dónde está', 'mi pedido?'], lerp(540, 290, e), { k: pop(t, W('hook', 3)), size: 50 });
+  });
+}, { hard: true });
+shot(c('boxes'), 'two crates', t => {
+  const r = walkTo(t, c('boxes') - 0.2, 1, -150, 540), k = ease(t, W('open', 2), 0.5);
+  const look = t < c('l1') ? 1 : t < c('l2') ? -1 : 1, quiet = 1 - ease(t, c('open'), 0.2);
+  stage(() => {
+    ground();
+    crate(A, 960, 1.15, { open: k, light: t > c('l2') && t < c('open') ? 0.6 : 1, inside: (x, y) => idcard(x, y, 0.95) });
+    crate(B, 960, 1.15, { light: (t > c('l1') && t < c('l2')) || k ? 0.6 : 1 });
+    robot(r.x, 1030, 0.9, t, { walk: r.walk, dir: t < c('boxes') + 0.8 ? 1 : t > c('open') ? (k ? -1 : Math.sin(t * 14) > 0 ? 1 : -1) : look });
+    bubble(A, 350, ['devuelve', 'datos'], A, { k: pop(t, W('l1', 5)) * quiet, size: 44 });
+    bubble(B, 350, ['devuelve', 'datos'], B, { k: pop(t, W('l2', 5)) * quiet, size: 44 });
+    if (t > c('open') && !k) ask(540, 470, 150);
+  });
+});
+shot(c('wrong'), 'the wrong thing', t => {
+  const r = walkTo(t, c('wrong') - 0.1, 1.1, 1200, 740), sad = ease(t, W('wrong', 5), 0.4);
+  stage(() => {
+    ground();
+    person(270, 960, 1.3, t, { mood: lerp(0.5, -1, sad), phone: false });
+    robot(r.x, 960, 1.15, t, { ...r, carry: (x, y) => idcard(x - 10, y, 0.9) });
+    bubble(330, 220, ['¿Y mi', 'paquete?'], 290, { k: pop(t, W('wrong', 10)), size: 50 });
+  });
+});
+
+// 2 · What Claude reads: only the label, and it is almost blank.
+shot(c('why'), 'what it reads', t => {
+  const see = ease(t, c('sees'), 0.6), near = ease(t, c('desc'), 0.9, E.inOut);
+  stage(() => {
+    ground();
+    const dim = 1 - 0.55 * see;
+    crate(A, 960, 1.15, { light: dim }); crate(B, 960, 1.15, { light: dim });
+    if (see) {
+      beam(540, 250, Math.atan2(540, B - 540), 720, 0.3, cyan, 0.7 * see);
+      at(B, 960, 1.15, () => tag(0, -150, 1, 0.6));
+      claude(540, 220, 110 * see, t, { talk: 0.3 });
+    }
+    robot(540, 1030, 0.9, t, { dir: 1, light: 1 - 0.5 * see, arms: t < c('sees') ? 0.5 + 0.5 * Math.sin(t * 5) : 0 });
+    ring(B, 787, 165 + 12 * Math.sin(t * 6), red, ease(t, c('little'), 0.3) * (t > c('hint') ? 0 : 1), 10);
+  }, camTo(CAM, { x: B, y: 780, z: 2.1 }, near));
+});
+
+// 3 · The label, written line by line; then the same question again.
+shot(c('fix'), 'a good label', t => {
+  const rows = [['what', 'busca un pedido', amber], ['takes', 'nº de pedido → estado', green], ['example', '«¿dónde está mi pedido?»', cyan], ['when', '¿datos personales? la otra', pink]];
+  stage(() => {
+    solid(block(70, 120, 940, 840, 40), white, 400, 420, 900, { hi: 0.95, lo: 0.75 });
+    o.fillStyle = '#000'; o.beginPath(); o.arc(540, 175, 24, 0, 7); o.fill();
+    rows.forEach(([k, text, color], i) => {
+      const p = ease(t, c(k), 0.3, E.back), x = 175, y = 305 + i * 175;
+      if (t < c(k)) { line([[150, y], [930, y]], 10, tone(grey, 0.55)); return; }
+      o.fillStyle = '#000'; o.beginPath(); o.arc(x, y, 66 * p, 0, 7); o.fill();
+      if (i === 0) parcel(x, y, 0.5 * p);
+      if (i === 1) { line([[x - 36, y], [x + 34, y]], 13, color); line([[x + 8, y - 28], [x + 36, y], [x + 8, y + 28]], 13, color); }
+      if (i === 2) { o.fillStyle = color; o.font = font(84); o.textAlign = 'center'; o.textBaseline = 'middle'; o.fillText('?', x, y + 5); }
+      if (i === 3) { line([[x, y + 38], [x, y]], 13, color); line([[x - 34, y - 34], [x, y], [x + 34, y - 34]], 13, color); }
+      over(() => label(text.slice(0, Math.ceil(text.length * prog(t, c(k) + 0.1, c(k) + 1))), 275, y, { size: 42, color: '#000', align: 'left' }));
+    });
+  });
+});
+shot(c('again'), 'the right crate', t => {
+  const r = walkTo(t, c('right') + 0.1, 1.2, -150, 540), k = ease(t, W('right', 8), 0.6, E.back);
+  stage(() => {
+    ground();
+    crate(A, 960, 1.15, { color: cyan, rows: 4, icon: who, light: 1 - 0.5 * k });
+    crate(B, 960, 1.15, { color: amber, rows: 4, icon: pack, open: clamp(k), inside: (x, y) => parcel(x, y, 1) });
+    robot(r.x, 1030, 0.9, t, { ...r, arms: clamp(k) });
+    bubble(290, 190, ['¿Dónde está', 'mi pedido?'], 150, { k: pop(t, W('again', 3)) * (1 - ease(t, W('right', 5), 0.2)), size: 50 });
+    sparks(B, 560, t, W('right', 8), amber, 34);
+  });
+});
+shot(c('happy'), 'the parcel', t => {
+  stage(() => {
+    ground();
+    person(300, 960, 1.35, t, { mood: 1, phone: false });
+    robot(830, 960, 1.1, t, { dir: -1, arms: ease(t, c('happy') + 0.3, 0.3) });
+    parcel(580, 870 - Math.abs(Math.sin((t - c('happy')) * 5)) * 60, 1.15);
+    sparks(580, 720, t, c('happy') + 0.25, pink, 34);
+  });
+});
+
+// 4 · The tip: the label first; then the names.
+shot(c('tip'), 'the tip', t => {
+  const on = ease(t, c('tip') + 0.12, 0.4), w = ease(t, W('first', 6), 1.2), cheap = ease(t, W('cheap', 6), 0.3, E.back);
+  stage(() => {
+    ground();
+    beam(540, 100, Math.PI / 2, 1100, 1.5, amber, 0.42 * on);
+    bulb(540, 140, 0.95, on);
+    crate(A, 960, 1.15, { color: w > 0.05 ? cyan : grey, rows: 0.6 + 3.4 * w });
+    crate(B, 960, 1.15, { color: w > 0.05 ? amber : grey, rows: 0.6 + 3.4 * w });
+    robot(540, 1030, 0.9, t, { dir: Math.sin(t * 3) > 0 && !w ? -1 : 1, arms: w });
+    if (t > W('first', 2) && t < W('first', 6)) ask(540, 480, 150);
+    if (cheap > 0) coin(540, 490, 70 * cheap, t, { spin: 0.7 });
+  });
+});
+shot(c('rename'), 'the names', t => {
+  const k = ease(t, c('name') + 0.1, 0.35, E.back), out = ease(t, c('name') - 0.1, 0.2);
+  stage(() => {
+    ground();
+    crate(A, 960, 1.15, { color: cyan, rows: 4 }); crate(B, 960, 1.15, { color: k > 0 ? amber : cyan, rows: 4 });
+    slip(A, 490, 'analyze_document', cyan, { size: 40 });
+    slip(B - 10, 370, 'analyze_content', cyan, { size: 40, k: 1 - out, rot: 0.04 * Math.sin(t * 9) });
+    slip(B - 30, 370, 'extract_web_results', green, { size: 40, k });
+    sparks(B, 370, t, c('name') + 0.1, green);
+    robot(540, 1030, 0.9, t, { dir: 1, arms: clamp(k) });
+  });
+});
+
+// 5 · Three traps; the labels are still blank in every one of them.
+shot(c('traps'), 'three doors', (t, a) => stage(() => doors(t, a, 'ABC')));
+shot(c('t1'), 'A · examples', t => {
+  const n = Math.floor(prog(t, c('t1') + 0.2, c('x1')) * 13), near = ease(t, c('x1'), 0.6, E.inOut);
+  stage(() => {
+    ground();
+    crate(A, 960, 1.15); crate(B, 960, 1.15);
+    robot(540, 1030, 0.9, t, { arms: 1 - near, dir: Math.sin(t * 6) > 0 ? 1 : -1 });
+    for (let i = 0; i < n; i++) solid(block(410 + Math.sin(i * 2.4) * 34, 560 - i * 36, 260, 28, 8), white, 540, 570 - i * 36, 170, { hi: 0.95 - near * 0.5, lo: 0.6 });
+    blanks(t, near);
+  }, camTo(CAM, { x: 540, y: 600, z: 1.05 }, near));
+});
+shot(c('t2'), 'B · one giant crate', t => {
+  const s = lerp(1.15, 2.4, ease(t, W('t2', 1), 1, E.back)), pay = prog(t, W('x2', 5), W('x2', 8)), two = ease(t, W('x2', 10), 0.3, E.back);
+  stage(() => {
+    ground();
+    crate(680, 960, s, { color: pink });
+    robot(150, 960, 0.8, t, { walk: t > c('x2') && pay < 1 ? 1 : 0 });
+    for (let i = 0; i < Math.floor(pay * 9); i++) coin(500 + (i % 3) * 170, 100 - (i / 3 | 0) * 16, 56, t, { spin: 0 });
+    if (two > 0) { tag(150, 430, 0.9 * two, 4); coin(150, 290, 42 * two, t, { spin: 0 }); }
+  });
+});
+shot(c('t3'), 'C · the guard', t => {
+  const sent = ease(t, W('t3', 5), 1, E.inOut), near = ease(t, W('x3', 5), 0.7, E.inOut);
+  stage(() => {
+    ground();
+    crate(A, 960, 1.15); crate(B, 960, 1.15);
+    robot(540, 1000, 1.05, t, { color: cyan, dir: 1, arms: sent * 0.6 });
+    solid(block(445, 560, 190, 34, 14), white, 520, 575, 120, { hi: 0.9 }); solid(block(480, 505, 120, 62, 16), white, 520, 530, 90, { hi: 0.8 });   // the cap
+    bubble(540, 240, ['«...pedido...»'], 540, { k: pop(t, W('t3', 5)), size: 50, light: 1 - 0.5 * near });
+    if (t > W('t3', 6) && !near) dotted(660, 740, B - 170, 700, amber, t);
+    blanks(t, near);
+  }, camTo(CAM, { x: 540, y: 600, z: 1.05 }, near));
+});
+
+// 6 · Read the label.
+shot(c('final'), 'the label', t => {
+  const near = ease(t, c('last') - 0.1, 0.8, E.inOut);
+  stage(() => {
+    ground();
+    crate(720, 960, 1.6, { light: 1 - 0.3 * near });
+    robot(260, 960, 1.15, t, { dir: t > c('last') ? 1 : -1, light: 1 - 0.5 * near });
+    if (t < c('last')) ask(260, 330, 130);
+    tag(720, 960 - 240, 1.6, 0.6);
+  }, camTo(CAM, { x: 720, y: 780, z: 1.8 }, near));
+  if (t > W('last', 2)) { g.fillStyle = '#000'; g.fillRect(0, 1050, 1080, 215); }
+  dotText('description', 540, 1150, 920, t, W('last', 2), { color: cyan });
+});
+tip(c('hint'), c('fix') - 0.1);
+tip(c('tip'), c('traps') - 0.1);
+trap(c('t1'), c('x1') - 0.22, c('t2') - 0.1);
+trap(c('t2'), c('x2') - 0.22, c('t3') - 0.1);
+trap(c('t3'), c('x3') - 0.22, c('final') - 0.1);
+setEnding(c('final'), window.TIMING.lastWordEnd + 2.4 - c('final'), 0.6, 0.5);
+ready();
+</script>

@@ -1,4 +1,5 @@
 <!doctype html>
+<html lang="en">
 <meta charset="utf-8">
 <title>1.2</title>
 <link rel="stylesheet" href="../lib/dots.css">
@@ -91,6 +92,17 @@ shot(c('redo'), 'the whole map', t => {
   }, camTo(CAM, { x: 780, y: 330, z: 1.6 }, near));
 });
 
+tipShot(c('tip'), 'the tip', t => {
+  const up = ease(t, c('up'), 0.5);
+  TEAM.forEach((color, i) => {
+    const x = 190 + i * 350;
+    robot(x, 1000, 0.62, t, { color, light: 1 - 0.6 * up, dir: i === 2 ? -1 : 1 });
+    tick(x, 640, 0.9 * pop(t, W('fine', 2 + i)), green, 1 - 0.6 * up);
+  });
+  robot(540, 620, 0.7, t, { light: 0.45 + 0.55 * up });
+  if (up) ring(540, 480, 190 + 12 * Math.sin(t * 7), red, up);
+});
+
 // 4 · The shortcuts.
 shot(c('traps'), 'shortcuts', (t, a) => stage(() => doors(t, a, 'AB')));
 shot(c('t1'), 'A · side talk', t => {
@@ -130,6 +142,10 @@ shot(c('final'), 'the map', t => {
   });
   dotText('coordinator', 540, 1200, 860, t, c('name'), { color: green });
 });
+tip(c('hint'), c('redo') - 0.1);
+tip(c('tip'), c('traps') - 0.1);
+trap(c('t1'), c('x1') - 0.22, c('t2') - 0.1);
+trap(c('t2'), c('x2') - 0.22, c('final') - 0.1);
 setEnding(c('final'), window.TIMING.lastWordEnd + 2 - c('final'), 0.6, 0.5);
 ready();
 </script>

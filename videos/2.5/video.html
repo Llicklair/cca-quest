@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>2.5</title>
+<link rel="stylesheet" href="../lib/dots.css">
+<div id="set"></div>
+<canvas id="bg" width="1080" height="1920"></canvas>
+<div id="stage"></div>
+<div id="caps"></div><div id="flash"></div><div id="fade"></div>
+<script src="timing.js"></script>
+<script src="../studio/engine.js"></script>
+<script src="../lib/dots.js"></script>
+<script>
+// The library: three shelves of books, always the same ones. lit(i): 0..1 for each of the 36.
+const BOOKS = (() => { const R = rng(11); return Array.from({ length: 36 }, (_, i) => ({ x: 130 + (i % 12) * 75, y: 320 + (i / 12 | 0) * 300, w: 48 + R() * 16, h: 170 + R() * 70, color: [cyan, amber, pink, green, white][Math.floor(R() * 5)] })); })();
+const HITS = [7, 16, 29]; // the three that have the word
+function library(t, lit = () => 0.7, { y = 0 } = {}) {
+  for (let j = 0; j < 3; j++) solid(block(70, 322 + j * 300 + y, 940, 26, 8), '#B5713A', 400, 330 + j * 300 + y, 700, { hi: 0.7 });
+  BOOKS.forEach((b, i) => { const k = lit(i); if (k > 0) book(b.x, b.y + y, b.w, b.h, b.color, k); });
+}
+// An open page. hot: the rows that have what we are looking for.
+function page(x, y, s, hot = {}, rows = 6, light = 1) {
+  solid(block(x - 200 * s, y - 250 * s, 400 * s, 500 * s, 16 * s), white, x - 60 * s, y - 90 * s, 420 * s, { hi: light, lo: 0.75 });
+  for (let i = 0; i < rows; i++) { const v = y + (i * 72 - 180) * s; if (hot[i]) solid(block(x - 160 * s, v - 24 * s, 250 * s, 48 * s, 10 * s), hot[i], x, v, 170 * s, { lo: 0.8 }); line([[x - 150 * s, v], [x + (hot[i] ? 70 : 140 - (i * 53) % 90) * s, v]], 15 * s, '#000'); }
+}
+const agent = (x, s, t, opt) => robot(x, 1040, s, t, opt);
+
+// 1 · Reading the whole library.
+shot(0, 'a thousand books', t => {
+  const p = ease(t, 0.2, 2.4, E.inOut);
+  stage(() => { library(t, () => 0.8); bug(lerp(-80, 660, p), 290 + Math.sin(t * 6) * 8, 1, t, { light: 1 - ease(t, 2.3, 0.5) }); agent(540, 0.5, t, { dir: -1 }); });
+}, { hard: true });
+shot(c('all'), 'one by one', t => {
+  const n = Math.floor(prog(t, c('all') + 0.2, c('lost')) * 24), lost = ease(t, c('lost'), 0.4);
+  stage(() => {
+    ground();
+    for (let i = 0; i < n; i++) { const side = i % 2 ? 1 : -1, x = 540 + side * (330 + (i * 37) % 50 - 25), y = 950 - (i >> 1) * 72; solid(block(x - 150, y - 56, 300, 58, 8), [cyan, amber, pink, green, white][i % 5], x - 30, y - 40, 200, { hi: 0.8 * (1 - 0.5 * lost) }); }
+    robot(540, 960, 1.05, t, { eyes: 1 - 0.7 * lost, light: 1 - 0.3 * lost, arms: lost ? 0 : 0.3 });
+    if (!lost) page(540, 650 + Math.sin(t * 8) * 10, 0.45); else [0, 1, 2].forEach(i => ask(430 + i * 110, 390 - (i % 2) * 60, 130, red, ease(t, c('lost') + i * 0.2, 0.2)));
+  });
+});
+
+// 2 · Inside with Grep; the spines with Glob.
+shot(c('why'), 'inside and outside', t => {
+  const gr = ease(t, c('grep'), 0.5, E.inOut), gl = ease(t, c('glob'), 0.5, E.inOut), scan = prog(t, c('grep') + 0.6, c('glob') - 0.3);
+  stage(() => {
+    ground();
+    if (!gl) {
+      if (gr) { page(690, 450, 1.35 * gr, t > W('grep', 6) ? { [t > W('grep', 10) ? 4 : t > W('grep', 8) ? 1 : 3]: amber } : {}); lens(560 + Math.sin(t * 3) * 140, 260 + scan * 360, 1.5, cyan); }
+      slip(230, 250, 'Grep', cyan, { size: 76, k: pop(t, c('grep')) });
+      robot(gr ? 220 : 540, 960, gr ? 0.95 : 1.15, t, { dir: 1, arms: gr ? 0.4 : 0.4 + 0.4 * Math.sin(t * 5) });
+    } else {
+      BOOKS.slice(0, 9).forEach((b, i) => { const x = 130 + i * 102, on = Math.floor((t - c('glob')) * 4) % 9 === i; book(x, 720, 84, 330 + (i * 47) % 90, b.color, on ? 1 : 0.5); over(() => { g.save(); g.translate(x, 640); g.rotate(-Math.PI / 2); label(['app.tsx', 'a.test.tsx', 'game.ts', 'b.test.tsx', 'sync.ts', 'i18n.ts', 'c.test.tsx', 'ui.tsx', 'room.ts'][i], 60, 0, { size: 34, color: '#000' }); g.restore(); }); });
+      solid(block(60, 722, 960, 26, 8), '#B5713A', 400, 730, 700, { hi: 0.7 });
+      slip(540, 130, 'Glob', amber, { size: 76, k: pop(t, c('glob')) });
+      robot(540, 1040, 0.62, t, { dir: Math.sin(t * 2) > 0 ? 1 : -1, arms: 0.3 });
+    }
+  });
+});
+
+// 3 · Search, read three, change one sentence. And when the sentence is there twice.
+shot(c('right'), 'the trail', t => {
+  const f = ease(t, c('find') + 0.3, 0.6), r = ease(t, c('read'), 0.5, E.inOut);
+  stage(() => {
+    if (r < 1) library(t, i => (HITS.includes(i) ? 0.7 + 0.5 * f : 0.7 - 0.55 * f) * (1 - r));
+    if (f && r < 1) HITS.forEach((i, n) => { const k = ease(t, W('find', 6) + n * 0.15, 0.25, E.back); ring(BOOKS[i].x, BOOKS[i].y - 100, 130 * k, cyan, 1 - r); });
+    if (r) HITS.forEach((_, n) => { const x = 200 + n * 340, k = ease(t, c('read') + n * 0.25, 0.4, E.back); if (k > 0.01) page(x, 400, 0.72 * k, { [1 + n]: cyan }); if (n && t > W('read', 5)) dotted(x - 230, 320 + n * 60, x - 120, 320 + n * 60, white, t); });
+    slip(540, 130 - 60, r ? 'Read' : 'Grep', r ? green : cyan, { size: 66, k: pop(t, r ? c('read') : c('find')) });
+    agent(540, r ? 0.8 : 0.5, t, { arms: r ? 0.5 : 0 });
+  });
+});
+shot(c('edit'), 'one sentence', t => {
+  const done = ease(t, c('edit') + 1, 0.4), tw = t > c('twice'), two = ease(t, c('two'), 0.3), wh = ease(t, c('whole'), 0.5);
+  stage(() => {
+    ground();
+    if (!wh) {
+      page(660, 440, 1.45, tw ? (two ? { 1: red, 4: red } : { 1: amber }) : { 2: done ? green : red });
+      if (!two) { const y = tw ? 290 : 385; pencil(930, y + Math.sin(t * 10) * (done && !tw ? 0 : 10), 1.1); }
+      if (two) { ask(1010, 330, 130, red, two); ask(1010, 645, 130, red, two); }
+      slip(200, 300, 'Edit', amber, { size: 72, k: pop(t, c('edit')), light: two ? 0.5 : 1 });
+    } else {
+      const w = pop(t, W('whole', 10));
+      page(300, 420, 1.05 * wh, {}, 6, w > 0.01 ? 0.5 : 1); slip(300, 90, 'Read', green, { size: 60, k: wh });
+      if (w > 0.01) { page(780, 420, 1.05 * w, { 1: green, 4: green }, 1 + Math.floor(prog(t, W('whole', 10), W('whole', 10) + 1) * 5.9)); slip(780, 90, 'Write', pink, { size: 60, k: w }); }
+    }
+    robot(wh ? 540 : 200, wh ? 1030 : 960, wh ? 0.7 : 0.95, t, { dir: 1, arms: two && !wh ? 0 : 0.5 });
+  });
+});
+
+// 4 · The tip.
+tipShot(c('tip'), 'the tip', t => {
+  const a = pop(t, c('inside')), b = pop(t, c('names')), dim = 1 - 0.5 * clamp(b);
+  if (a > 0.01) { page(280, 700, 0.75 * a, { 2: cyan }, 6, dim); lens(330, 670, 1.1 * a, cyan, dim); }
+  slip(280, 420, 'Grep', cyan, { size: 64, k: pop(t, W('inside', 7)), light: dim });
+  if (b > 0.01) BOOKS.slice(0, 5).forEach((q, i) => book(640 + i * 82, 890, 68 * b, (250 + (i * 47) % 70) * b, q.color, i % 2 ? 0.4 : 1));
+  slip(800, 420 + 60, 'Glob', amber, { size: 64, k: pop(t, W('names', 8)) });
+});
+
+// 5 · The traps.
+shot(c('traps'), 'three doors', (t, a) => stage(() => doors(t, a, 'ABC')));
+shot(c('t1'), 'A · only the covers', t => {
+  const bad = ease(t, c('x1'), 0.4), i = Math.floor((t - c('t1')) * 4) % 5;
+  stage(() => {
+    ground();
+    BOOKS.slice(0, 5).forEach((b, n) => { const x = 190 + n * 175; solid(block(x - 75, 250, 150, 230, 10), b.color, x - 20, 320, 190, { hi: n === i || bad ? 0.9 : 0.5 }); line([[x - 45, 300], [x + 45, 300]], 14, '#000'); if (bad) { ring(x, 400, 34, '#000', 1, 10); line([[x, 400], [x, 440]], 12, '#000'); } });
+    robot(540, 960, 1.05, t, { dir: Math.sin(t * 5) > 0 ? 1 : -1, light: 1 - 0.3 * bad });
+    slip(540, 140, 'Glob', amber, { size: 66 });
+    if (bad) ask(800, 680, 170, red, bad);
+  });
+});
+shot(c('t2'), 'B · the same edit', t => {
+  const bad = ease(t, c('x2'), 0.4), n = 1 + Math.floor(prog(t, c('t2'), c('x2') + 1) * 6);
+  stage(() => {
+    ground();
+    page(690, 440, 1.4, { 1: red, 4: red });
+    robot(220, 960, 1, t, { dir: 1, arms: bad ? 0 : Math.abs(Math.sin(t * 9)) });
+    pencil(950, (Math.floor(t * 5) % 2 ? 290 : 590), 1.1, amber, 1 - 0.4 * bad);
+    over(() => label('×' + n, 230, 330, { size: 130, color: red }));
+    if (bad) [290, 590].forEach((y, i) => ring(660, y - 4, 60, red, ease(t, W('x2', 4) + i * 0.2, 0.2) * (0.6 + 0.4 * Math.sin(t * 9))));
+  });
+});
+shot(c('t3'), 'C · everything first', t => {
+  const full = prog(t, c('t3'), c('x3') + 1), bad = ease(t, c('x3') + 0.6, 0.4);
+  stage(() => {
+    ground();
+    for (let i = 0; i < 9; i++) { const q = (t * 0.8 + i / 9) % 1; if (q < 0.9 && !bad) sheet(lerp(i % 2 ? 1100 : -20, 540, q), lerp(120 + (i * 97) % 500, 420, q), 0.5 * (1 - q * 0.6), 5); }
+    const s = 1.1 + 0.5 * full;
+    robot(540, 960, s, t, { eyes: 1 - 0.8 * bad, light: 1 - 0.3 * bad });
+    for (let i = 0; i < Math.floor(full * 8); i++) sheet(540 - 150 + (i % 4) * 100, 960 - 470 * s - (i >> 2) * 60, 0.42, 4, { light: 0.9 });
+    if (bad) zzz(800, 260, t, bad);
+  });
+});
+
+// 6 · Follow the trail.
+shot(c('final'), 'the trail', t => {
+  const p = ease(t, c('last'), 0.6);
+  stage(() => {
+    library(t, i => (HITS.includes(i) ? 0.75 + 0.45 * p : 0.75 - 0.6 * p));
+    if (p) HITS.forEach((i, n) => { const q = HITS[n - 1], k = ease(t, c('last') + 0.3 + n * 0.35, 0.35); if (n && k) dotted(BOOKS[q].x, BOOKS[q].y - 100, lerp(BOOKS[q].x, BOOKS[i].x, k), lerp(BOOKS[q].y, BOOKS[i].y, k) - 100, white, t, 9); ring(BOOKS[i].x, BOOKS[i].y - 100, 130, cyan, k); });
+    if (!p) agent(540, 0.5, t, { dir: Math.sin(t * 4) > 0 ? 1 : -1 });
+  });
+  if (t > W('last', 3)) { g.fillStyle = '#000'; g.fillRect(0, 1060, 1080, 215); }
+  dotText('Grep → Read', 540, 1170, 920, t, W('last', 3), { color: cyan });
+});
+tip(c('hint'), c('right') - 0.1);
+tip(c('tip'), c('traps') - 0.1);
+trap(c('t1'), c('x1') - 0.22, c('t2') - 0.1);
+trap(c('t2'), c('x2') - 0.22, c('t3') - 0.1);
+trap(c('t3'), c('x3') - 0.22, c('final') - 0.1);
+setEnding(c('final'), window.TIMING.lastWordEnd + 2.4 - c('final'), 0.6, 0.5);
+ready();
+</script>

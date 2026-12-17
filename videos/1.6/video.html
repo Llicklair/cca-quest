@@ -1,4 +1,5 @@
 <!doctype html>
+<html lang="en">
 <meta charset="utf-8">
 <title>1.6</title>
 <link rel="stylesheet" href="../lib/dots.css">
@@ -112,9 +113,29 @@ shot(c('maze'), 'no map', t => {
   });
 });
 
-// 5 · The shy bug.
+tipShot(c('tip'), 'the tip', t => {
+  const a = ease(t, c('list'), 0.3), b = ease(t, c('found2'), 0.4), A = a * (1 - 0.65 * b);
+  for (let i = 0; i < 4; i++) { const k = pop(t, c('list') + 0.3 + i * 0.35); if (i && k > 0.01) line([[210 + (i - 1) * 220, 480], [210 + i * 220, 480]], 18, tone(green, A)); }
+  for (let i = 0; i < 4; i++) { const k = pop(t, c('list') + 0.3 + i * 0.35); if (k > 0.01) room(210 + i * 220, 480, 0.75 * k, 0.9 * A, green); }
+  const N = [[210, 800], [430, 700], [430, 900], [650, 620 + 40], [650, 800], [870, 730]], F = [0, 0, 0, 1, 1, 4], on = i => ease(t, c('found2') + 0.2 + i * 0.4, 0.35, E.back);
+  N.forEach(([x, y], i) => { const k = on(i); if (i && k > 0.01) { const [p, q] = N[F[i]]; dotted(p, q, x, y, tone(white, 0.8), 0, 7, 28); } });
+  N.forEach(([x, y], i) => { const k = on(i); if (k > 0.01) room(x, y, 0.55 * k, 0.9); });
+});
+
+// 5 · The traps: a plan for rooms nobody has seen, and the shy bug.
+shot(c('traps'), 'two doors', (t, a) => stage(() => doors(t, a, 'AB')));
+shot(c('t0'), 'A · the whole plan', t => {
+  const n = Math.floor(prog(t, c('t0') + 0.2, c('x0') - 0.3) * 7.9), bad = ease(t, c('x0'), 0.4);
+  stage(() => {
+    ground();
+    solid(block(440, 110, 560, 620, 16), white, 660, 380, 620, { hi: 1 - 0.5 * bad, lo: 0.75 });
+    for (let i = 0; i < n; i++) { o.fillStyle = '#000'; o.beginPath(); o.arc(500, 180 + i * 78, 16, 0, 7); o.fill(); line([[550, 180 + i * 78], [930 - (i * 67) % 190, 180 + i * 78]], 16, '#000'); }
+    robot(220, 960, 1, t, { arms: bad ? 0 : 0.5 + 0.5 * Math.sin(t * 12), light: 1 - 0.3 * bad });
+    if (bad) for (let i = 0; i < 4; i++) ask(560 + (i % 2) * 300, 280 + (i >> 1) * 290, 190, red, ease(t, c('x0') + i * 0.2, 0.3));
+  });
+});
 shot(c('t1'), 'two out of three', t => {
-  const vote = W('t1', 8), away = ease(t, c('x1') + 2, 1.9, E.in);
+  const vote = W('t1', 5), away = ease(t, c('x1') + 2, 1.9, E.in);
   stage(() => {
     ground();
     [pink, amber, white].forEach((color, i) => {
@@ -137,6 +158,10 @@ shot(c('final'), 'chain or doors', t => {
     N.forEach(([x, y], i) => { const k = i ? on(i) : Math.max(0.6, 1); if (k > 0) room(x, y, 0.7 * k, [0, 1, 4, 5].includes(i) ? Math.max(0.1, b) : 0.05); });
   });
 });
+tip(c('hint'), c('chain') - 0.1);
+tip(c('tip'), c('traps') - 0.1);
+trap(c('t0'), c('x0') - 0.22, c('t1') - 0.1);
+trap(c('t1'), c('x1') - 0.22, c('final') - 0.1);
 setEnding(c('final'), window.TIMING.lastWordEnd + 2 - c('final'), 0.6, 0.5);
 ready();
 </script>

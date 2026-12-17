@@ -14,7 +14,7 @@ A stranger gets a refund: a rule in a prompt is a sign on the wall, a prerequisi
 **2 · The sign**
 {#sign}A rule in a prompt is a sign on the wall. {#most}Most of the time, everyone stops to read it. {#some}And sometimes, someone walks right past.
 
-{#twelve}Picture a hundred customers, and twelve who are never checked. {#money}When it's money, most of the time is not enough.
+{#twelve}Picture a hundred customers, and twelve who are never checked. {#money}When it's money, most of the time is not enough. {#hint}Remember those twelve.
 
 **3 · The gate**
 {#gate}So you build a gate. {#code}Real code, in front of the vault.
@@ -28,9 +28,16 @@ A stranger gets a refund: a rule in a prompt is a sign on the wall, a prerequisi
 
 {#pack}Hand over the whole case: {#p1}who it is, {#p2}what went wrong, {#p3}how much, {#p4}and what to do next.
 
-**5 · The shortcuts**
-{#traps}On the exam, they will try to sell you a better sign.
+**5 · The tip**
+{#tip}Here's a tip for the exam. {#must}When a step must always happen, {#code2}the answer is code, not a prompt.
 
-{#t1}A stronger prompt? {#x1}A bigger sign. {#t2}More examples? {#x2}A sign with pictures.
+**6 · The traps**
+{#traps}Now, the traps. {#dare}Most of them are just a better sign.
+
+{#t1}A stronger prompt? {#x1}A bigger sign.
+
+{#t2}More examples? {#x2}A sign with pictures.
+
+{#t3}Someone who picks the tools? {#x3}That decides which tool, not which one goes first.
 
 {#final}If it must happen every time, don't ask for it. {#last}Build the gate.

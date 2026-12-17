@@ -26,6 +26,17 @@ small.width = small.height = SIDE;
 const o = small.getContext('2d', { willReadFrequently: true });
 let OVER = [];
 const over = f => OVER.push(f);
+// Each pixel of the hidden canvas, down to `rows`, as a dot; its top goes at `top` in the frame.
+function toDots(top, rows = SIDE) {
+  const px = o.getImageData(0, 0, SIDE, rows).data;
+  for (let j = 0; j < rows; j++) for (let i = 0; i < SIDE; i++) {
+    const k = (j * SIDE + i) * 4, m = Math.max(px[k], px[k + 1], px[k + 2]);
+    if (m < 18) continue;
+    const b = 255 / m;
+    g.fillStyle = `rgb(${px[k] * b | 0},${px[k + 1] * b | 0},${px[k + 2] * b | 0})`;
+    g.beginPath(); g.arc((i + 0.5) * CELL, top + (j + 0.5) * CELL, CELL * 0.53 * Math.pow(m / 255, 0.6), 0, 7); g.fill();
+  }
+}
 const CAM = { x: 540, y: 540, z: 1 };
 const camTo = (a, b, p) => ({ x: lerp(a.x, b.x, p), y: lerp(a.y, b.y, p), z: lerp(a.z, b.z, p) });
 function stage(draw, cam = CAM) {
@@ -35,14 +46,7 @@ function stage(draw, cam = CAM) {
   o.setTransform(cam.z / CELL, 0, 0, cam.z / CELL, (540 - cam.x * cam.z) / CELL, (540 - cam.y * cam.z) / CELL);
   o.lineCap = o.lineJoin = 'round';
   draw();
-  const px = o.getImageData(0, 0, SIDE, SIDE).data;
-  for (let j = 0; j < SIDE; j++) for (let i = 0; i < SIDE; i++) {
-    const k = (j * SIDE + i) * 4, m = Math.max(px[k], px[k + 1], px[k + 2]);
-    if (m < 18) continue;
-    const b = 255 / m;
-    g.fillStyle = `rgb(${px[k] * b | 0},${px[k + 1] * b | 0},${px[k + 2] * b | 0})`;
-    g.beginPath(); g.arc((i + 0.5) * CELL, TOP + (j + 0.5) * CELL, CELL * 0.53 * Math.pow(m / 255, 0.6), 0, 7); g.fill();
-  }
+  toDots(TOP);
   g.save();
   g.beginPath(); g.rect(0, TOP, 1080, 1080); g.clip();
   g.translate(540 - cam.x * cam.z, TOP + 540 - cam.y * cam.z); g.scale(cam.z, cam.z);
@@ -278,6 +282,23 @@ function doors(t, a, names) {
   robot(540, 1010, 0.95, t, { dir: Math.sin(t * 2.5) > 0 ? 1 : -1 });
 }
 
+// Tools of the trade.
+function lens(x, y, s, color = INK.cyan, k = 1) { line([[x + 46 * s, y + 46 * s], [x + 110 * s, y + 110 * s]], 26 * s, tone(INK.grey, k)); ring(x, y, 60 * s, color, k, 18 * s); line([[x - 28 * s, y - 14 * s], [x - 10 * s, y - 32 * s]], 10 * s, tone(INK.white, 0.8 * k)); }
+function pencil(x, y, s, color = INK.amber, k = 1) {
+  line([[x + 70 * s, y - 90 * s], [x - 40 * s, y + 52 * s]], 34 * s, tone(color, 0.9 * k));
+  o.fillStyle = tone(INK.white, k); o.beginPath(); o.moveTo(x - 58 * s, y + 42 * s); o.lineTo(x - 28 * s, y + 66 * s); o.lineTo(x - 70 * s, y + 92 * s); o.fill();
+  line([[x + 66 * s, y - 86 * s], [x + 78 * s, y - 102 * s]], 34 * s, tone(INK.pink, k));
+}
+function hammer(x, y, s, rot = 0, k = 1) { o.save(); o.translate(x, y); o.rotate(rot); o.scale(s, s); line([[0, 90], [0, -60]], 26, tone(INK.amber, 0.8 * k)); solid(block(-70, -110, 140, 62, 12), INK.grey, -20, -90, 100, { hi: k }); o.restore(); }
+function doorKey(x, y, s, color = INK.amber, k = 1) { ring(x - 50 * s, y, 34 * s, color, k, 20 * s); line([[x - 14 * s, y], [x + 90 * s, y]], 18 * s, tone(color, k)); for (const d of [50, 84]) line([[x + d * s, y], [x + d * s, y + 32 * s]], 16 * s, tone(color, k)); }
+// A page. rows: how many lines are written on it.
+function sheet(x, y, s, rows = 4, { light = 1, color = INK.white, marks = {} } = {}) {
+  solid(block(x - 90 * s, y - 115 * s, 180 * s, 230 * s, 10 * s), color, x - 20, y - 30, 180 * s, { hi: light, lo: 0.75 });
+  for (let i = 0; i < Math.min(6, rows); i++) line([[x - 64 * s, y + (i * 34 - 82) * s], [x + (64 - (i * 37) % 50) * s, y + (i * 34 - 82) * s]], 11 * s, marks[i] || '#000');
+}
+// A book standing on a shelf, its spine towards us.
+function book(x, y, w, h, color, k = 1) { solid(block(x - w / 2, y - h, w, h, 6), color, x - w * 0.2, y - h * 0.7, h * 0.7, { hi: 0.8 * k, lo: 0.5 }); for (const d of [0.2, 0.28]) line([[x - w * 0.28, y - h * (1 - d)], [x + w * 0.28, y - h * (1 - d)]], 6, '#000'); }
+
 // Big letters made of dots, revealed left to right. `rows`: their height in dots. Frame coordinates.
 const SAMPLES = {};
 function dotText(text, x, y, width, t, when, { color = INK.white, rows = 20, max = 22 } = {}) {
@@ -327,6 +348,87 @@ OVERLAYS.push(t => {
   });
   g.restore();
 });
+
+// ---------- tips and traps ----------
+// They live under the captions, so they go with any scene. A trap opens while the tempting answer is being said and
+// snaps shut when the story proves it wrong; a tip is a bulb that lights up. The small ones at the top are the count.
+const HINTS = [];
+window.SFX = []; // [seconds, name]: render.mjs plays them (lib/sfx.mjs)
+const HINT_WORD = document.documentElement.lang === 'es' ? { tip: 'PISTA', trap: 'TRAMPA' } : { tip: 'TIP', trap: 'TRAP' };
+const tip = (when, end) => { HINTS.push({ kind: 'tip', at: when, hit: when, end }); SFX.push([when, 'tip']); };
+const trap = (when, hit, end) => { HINTS.push({ kind: 'trap', at: when, hit, end }); SFX.push([when, 'set'], [hit, 'snap']); };
+
+function bulb(x, y, s, k = 1) {
+  at(x, y, s, () => {
+    if (k > 0) for (let i = 0; i < 9; i++) { const a = -Math.PI * (i / 8), r = 128 + 12 * k; line([[Math.cos(a) * r, Math.sin(a) * r - 20], [Math.cos(a) * (r + 34 * k), Math.sin(a) * (r + 34 * k) - 20]], 11, tone(INK.amber, k)); }
+    solid(() => { o.arc(0, -20, 92, 2.3, 7.12); o.lineTo(38, 90); o.lineTo(-38, 90); o.closePath(); }, k > 0.05 ? INK.amber : INK.grey, 0, -20, 110, { hi: 0.3 + 0.7 * k, lo: 0.55 });
+    line([[-26, 14], [-12, -24], [12, -24], [26, 14]], 9, '#000');
+    for (const j of [0, 1]) solid(block(-40, 96 + j * 24, 80, 18, 8), INK.grey, 0, 105 + j * 24, 44, { hi: 0.8 });
+  });
+}
+// open: 1 flat on the ground … 0 shut.
+function jaws(x, y, s, open) {
+  at(x, y, s, () => {
+    for (const d of [-1, 1]) {
+      const edge = q => [d * lerp(78, 34, open) * Math.sin(Math.PI * q), -205 * q];
+      o.save(); o.rotate(d * open * 1.22);
+      for (let i = 1; i < 7; i++) {
+        const [ex, ey] = edge(i / 7);
+        o.fillStyle = tone(INK.white, 0.95); o.beginPath(); o.moveTo(ex, ey - 15); o.lineTo(ex, ey + 15); o.lineTo(ex - d * 62, ey); o.fill();
+      }
+      line(Array.from({ length: 15 }, (_, i) => edge(i / 14)), 24, INK.grey);
+      o.restore();
+    }
+    solid(block(-58, -20, 116, 34, 14), INK.red, -10, -8, 70);                  // the spring
+    if (open > 0.5) solid(() => o.ellipse(0, -34, 44, 14, 0, 0, 7), INK.amber, 0, -38, 44); // and the plate, waiting for a foot
+  });
+}
+OVERLAYS.push(t => {
+  g.save();
+  g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
+  HINTS.forEach((h, i) => {                                         // the count
+    const x = 540 + (i - (HINTS.length - 1) / 2) * 58, on = t >= h.hit, k = on ? 1 + 0.9 * (1 - ease(t, h.hit, 0.5)) : 1;
+    g.fillStyle = on ? (h.kind === 'tip' ? INK.amber : INK.red) : '#3A423E';
+    g.save(); g.translate(x, 118); g.scale(k, k); g.beginPath();
+    if (h.kind === 'tip') { g.arc(0, -4, 13, 0, 7); g.fill(); g.fillRect(-6, 12, 12, 6); }
+    else { g.moveTo(-19, 14); for (let j = 0; j < 3; j++) { g.lineTo(-13 + j * 13, -13); g.lineTo(-6 + j * 13, 14); } g.closePath(); g.fill(); }
+    g.restore();
+  });
+  let shake = '';
+  const h = HINTS.find(x => t >= x.at && t < x.end);
+  if (h) {
+    const inn = ease(t, h.at, 0.3, E.back), out = 1 - ease(t, h.end - 0.25, 0.25), shut = ease(t, h.hit, 0.09), since = t - h.hit;
+    o.setTransform(1, 0, 0, 1, 0, 0); o.globalAlpha = 1; o.fillStyle = '#000'; o.fillRect(0, 0, SIDE, SIDE);
+    o.setTransform(1 / CELL, 0, 0, 1 / CELL, 0, 0);
+    if (h.kind === 'tip') bulb(250, 140, 0.78 * inn, ease(t, h.hit + 0.12, 0.3) * (0.93 + 0.07 * Math.sin(t * 7)));
+    else {
+      const fear = prog(t, h.at, h.hit);                            // it trembles more and more
+      jaws(250, 225 + (1 - inn) * 60, 0.95, 1 - shut + Math.sin(t * 34) * 0.05 * fear * (1 - shut));
+    }
+    g.globalAlpha = out;
+    toDots(1615, 39);
+    if (h.kind === 'trap' && !shut) label('?', 640, 1755, { size: 150 + 10 * Math.sin(t * 6), color: INK.red, alpha: clamp(inn) });
+    else dotText(HINT_WORD[h.kind], 660, 1755, 470, t, h.hit, { color: h.kind === 'tip' ? INK.amber : INK.red, rows: 14, max: 11 });
+    g.globalAlpha = 1;
+    if (h.kind === 'trap' && since >= 0 && since < 0.4) {
+      const k = 1 - since / 0.4, s = g.createRadialGradient(540, 960, 520, 540, 960, 1150);
+      s.addColorStop(0, 'rgba(255,95,109,0)'); s.addColorStop(1, `rgba(255,95,109,${0.6 * k})`);
+      g.fillStyle = s; g.fillRect(0, 0, 1080, 1920);
+      shake = `translate(${Math.sin(since * 95) * 16 * k}px,${Math.cos(since * 80) * 12 * k}px)`;
+    }
+  }
+  $('bg').style.transform = shake;
+  g.restore();
+});
+
+// A tip's own scene: the bulb over it, lighting it up.
+const tipShot = (when, name, draw) => shot(when, name, t => stage(() => {
+  const on = ease(t, when + 0.12, 0.4);
+  ground();
+  beam(540, 100, Math.PI / 2, 1100, 1.4, INK.amber, 0.42 * on);
+  bulb(540, 140, 0.95, on);
+  draw(t);
+}));
 
 // A shot: fades in (unless hard) under the clip's mark.
 function shot(when, name, draw, { hard } = {}) {

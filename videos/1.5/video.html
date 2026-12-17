@@ -1,4 +1,5 @@
 <!doctype html>
+<html lang="en">
 <meta charset="utf-8">
 <title>1.5</title>
 <link rel="stylesheet" href="../lib/dots.css">
@@ -93,6 +94,15 @@ shot(c('second'), 'the guard out', t => {
   });
 });
 
+tipShot(c('tip'), 'the tip', t => {
+  const a = ease(t, c('in'), 0.4), b = ease(t, c('out'), 0.4);
+  guard(290, 960, 0.9, t, { light: 0.35 + 0.65 * a, arms: a * 0.6 });
+  guard(800, 960, 0.9, t, { color: red, dir: -1, light: 0.35 + 0.65 * b, arms: b });
+  if (a) { for (let i = 0; i < 3; i++) { const q = (t * 0.7 + i / 3) % 1; slip(lerp(60, 470, q), 400 + Math.sin(q * 3) * -40, q < 0.5 ? ['1767', '01-01', '3'][i] : 'Jan 1', q < 0.5 ? TOOL[i] : green, { size: 34, light: a * (1 - b * 0.6) }); } }
+  slip(290, 260, 'PostToolUse', cyan, { size: 42, k: pop(t, W('in', 7)) });
+  if (b) { coin(640, 700, 54, t, { spin: 0 }); ring(800, 700, 230 + 12 * Math.sin(t * 8), red, b); }
+});
+
 // 4 · Three shortcuts.
 shot(c('traps'), 'three doors', (t, a) => stage(() => doors(t, a, 'ABC')));
 shot(c('t1'), 'A · in the prompt', t => {
@@ -135,6 +145,11 @@ shot(c('final'), 'the guard', t => {
     if (p) { beam(600, 20, Math.PI / 2, 940, 0.55, cyan, 0.45 * p); guard(600, 960, 1.35, t, { light: p }); }
   });
 });
+tip(c('hint'), c('second') - 0.1);
+tip(c('tip'), c('traps') - 0.1);
+trap(c('t1'), c('x1') - 0.22, c('t2') - 0.1);
+trap(c('t2'), c('x2') - 0.22, c('t3') - 0.1);
+trap(c('t3'), c('x3') - 0.22, c('final') - 0.1);
 setEnding(c('final'), window.TIMING.lastWordEnd + 2 - c('final'), 0.6, 0.5);
 ready();
 </script>

@@ -9,7 +9,7 @@
 // keep each one for a year, which saves traffic. What is already up is skipped, so it can be run again at any time.
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { CLIPS, clipFile } from '../src/videos.ts';
+import { CLIPS, clipFile, clipName } from '../src/videos.ts';
 
 const url = process.env.SUPABASE_URL?.replace(/\/+$/, '');
 const key = process.env.SUPABASE_SECRET_KEY;
@@ -18,7 +18,7 @@ const store = `${url}/storage/v1/object/public/videos`;
 
 // All the versions first, so a forgotten one uploads nothing.
 const files = CLIPS.map((clip) => {
-  const body = readFileSync(new URL(`../public/videos/${clip.ts}-en.mp4`, import.meta.url));
+  const body = readFileSync(new URL(`../public/videos/${clipName(clip)}`, import.meta.url));
   const v = createHash('sha256').update(body).digest('hex').slice(0, 8);
   if (v !== clip.v) throw new Error(`${clip.ts}: the file is ${v} but src/videos.ts says ${clip.v}`);
   return { name: clipFile(clip), body };
