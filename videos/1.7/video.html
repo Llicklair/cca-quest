@@ -1,0 +1,165 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>1.7</title>
+<link rel="stylesheet" href="../lib/dots.css">
+<div id="set"></div>
+<canvas id="bg" width="1080" height="1920"></canvas>
+<div id="stage"></div>
+<div id="caps"></div><div id="flash"></div><div id="fade"></div>
+<script src="timing.js"></script>
+<script src="../studio/engine.js"></script>
+<script src="../lib/dots.js"></script>
+<script>
+// The town from above: houses on both banks, and a river with one bridge (by: its height).
+const HOUSES = [[130, 260, pink], [300, 160, amber], [330, 430, cyan], [120, 560, green], [800, 190, cyan], [960, 360, pink], [790, 520, amber], [960, 660, green]];
+const OLD = 790, NEW = 330;
+const house = (x, y, s, color, k = 1) => { solid(block(x - 55 * s, y - 30 * s, 110 * s, 90 * s, 6), color, x, y, 90 * s, { hi: 0.75 * k }); solid(() => { o.moveTo(x - 76 * s, y - 28 * s); o.lineTo(x, y - 92 * s); o.lineTo(x + 76 * s, y - 28 * s); o.closePath(); }, white, x, y - 60 * s, 80 * s, { hi: 0.8 * k }); o.fillStyle = '#000'; o.fillRect(x - 14 * s, y + 14 * s, 28 * s, 46 * s); };
+const bridge = (y, k = 1, w = 100) => { for (const d of [-w / 2, w / 2]) line([[455, y + d], [625, y + d]], 14, tone(amber, 0.6 * k)); for (let i = 0; i < 6; i++) line([[465 + i * 30, y - w / 2 + 10], [465 + i * 30, y + w / 2 - 10]], 17, tone(amber, k)); };
+function river(t, k = 1) {
+  const s = o.createLinearGradient(470, 0, 610, 0); s.addColorStop(0, tone(cyan, 0.28 * k)); s.addColorStop(0.5, tone(cyan, 0.5 * k)); s.addColorStop(1, tone(cyan, 0.28 * k));
+  o.fillStyle = s; o.fillRect(470, -300, 140, 1700);
+  for (let i = 0; i < 16; i++) { const y = ((i * 97 + t * 90) % 1550) - 250; line([[500 + (i % 3) * 26, y], [530 + (i % 3) * 26, y + 10]], 9, tone(white, 0.6 * k)); }
+}
+function town(t, { by = OLD, k = 1, known = () => 1, moved = 0 } = {}) {
+  river(t, k);
+  if (by !== null) bridge(by, k);
+  HOUSES.forEach(([x, y, color], i) => house(lerp(x, HOUSES[(i + 3) % 8][0], moved), lerp(y, HOUSES[(i + 5) % 8][1], moved), 1, color, k * known(i)));
+}
+// The map the agent carries: the same town, on paper.
+function chart(x, y, s, { by = OLD, k = 1, rot = 0 } = {}) {
+  o.save(); o.translate(x, y); o.rotate(rot); o.scale(s, s);
+  solid(block(-150, -150, 300, 300, 10), white, -30, -30, 260, { hi: k, lo: 0.75 });
+  line([[0, -140], [0, 140]], 34, tone(cyan, 0.75 * k));
+  for (const [a, b] of HOUSES) { o.fillStyle = '#000'; o.beginPath(); o.rect((a - 540) * 0.26 - 13, (b - 540) * 0.26 - 13, 26, 26); o.fill(); }
+  const v = (by - 540) * 0.26; line([[-30, v], [30, v]], 26, '#000'); line([[-26, v], [26, v]], 14, tone(red, k));
+  o.restore();
+}
+const mapIn = k => (x, y) => chart(x, y, 0.3 * k);
+
+// The agent's walk from house to house, crossing only by the bridge. a: houses visited so far.
+function stroll(t, a, by, opt) {
+  const i = Math.floor(a) % 8, p = HOUSES[i], n = HOUSES[(i + 1) % 8], q = ease(a % 1, 0.15, 0.85, E.inOut), foot = ([x, y]) => [x, y + 190];
+  const far = p[0] < 540 !== n[0] < 540, side = p[0] < 540 ? 1 : -1, way = far ? [foot(p), [540 - side * 130, by + 60], [540 + side * 130, by + 60], foot(n)] : [foot(p), foot(n)];
+  const k = Math.min(way.length - 2, Math.floor(q * (way.length - 1))), f = q * (way.length - 1) - k, [x0, y0] = way[k], [x1, y1] = way[k + 1];
+  robot(lerp(x0, x1, f), lerp(y0, y1, f), 0.5, t, { walk: 1, dir: x1 >= x0 ? 1 : -1, ...opt });
+}
+
+// 1 · The map, the night, the morning.
+shot(0, 'the town', t => {
+  const a = prog(t, 0.2, c('drew')) * 6.95, m = ease(t, c('drew') + 0.1, 0.5, E.back);
+  stage(() => {
+    town(t, { known: n => (n <= a ? 1 : 0.25), k: 1 - 0.6 * m });
+    if (m <= 0) stroll(t, a, OLD);
+    else { chart(540, 400, 2 * m); robot(540, 1040, 0.75, t, { arms: 1 }); }
+  });
+}, { hard: true });
+shot(c('night'), 'the night', t => {
+  const p = ease(t, W('night', 3), 1.3, E.inOut), y = lerp(OLD, NEW, p);
+  stage(() => {
+    town(t, { by: y, k: 0.4 });
+    bridge(y, 0.9);
+    moon(900, 70, 60);
+    if (t > W('night', 2)) person(540, y + 190, 0.5, t, { color: grey, mask: true, phone: false, mood: 0.6 });
+  });
+});
+shot(c('morning'), 'the morning', t => {
+  const up = ease(t, W('morning', 4), 0.3), r = walkTo(t, c('walk'), c('fall') + 1 - c('walk'), 150, 520), wet = c('fall') + 1.05, sink = ease(t, wet, 0.5, E.in);
+  stage(() => {
+    town(t, { by: NEW });
+    if (t < c('walk')) { sun(900, 60, 46, t); if (up < 1) zzz(250, 620, t, 1 - up); }
+    if (t > c('walk')) dotted(190, OLD, 900, OLD, tone(red, 0.9), t);
+    if (sink < 1) robot(r.x, OLD + 70 + sink * 120, 0.68 * (1 - sink * 0.6), t, { ...r, eyes: up, carry: up ? mapIn(1) : null });
+    for (let i = 0; i < 3; i++) { const q = prog(t, wet + i * 0.2, wet + 0.9 + i * 0.2); if (q > 0 && q < 1) ring(540, OLD + 40, 30 + q * 150, white, 1 - q, 14); }
+    sparks(540, OLD, t, wet, cyan, 40);
+  }, camTo(CAM, { x: 500, y: 740, z: 1.5 }, ease(t, c('walk') + 0.3, 1.4, E.inOut)));
+});
+
+// 2 · A true map of yesterday.
+shot(c('why'), 'the old map', t => {
+  const g1 = ease(t, c('true'), 0.5, E.inOut), st = ease(t, c('stale'), 0.6, E.inOut);
+  stage(() => {
+    if (g1 < 1) { ground(); robot(540, 960, 1.1, t, { arms: 0.2, light: 1 - g1 }); for (let i = 0; i < 5; i++) { const q = (t * 0.9 + i / 5) % 1; o.fillStyle = tone(cyan, (1 - q) * (1 - g1)); o.beginPath(); o.arc(440 + i * 50, 700 + q * 240, 10, 0, 7); o.fill(); } }
+    if (g1 > 0) {
+      chart(lerp(540, 275, st), 430, lerp(2.4, 1.6, st) * g1, { k: 1 - 0.35 * st, rot: -0.05 * st });
+      if (st) { chart(805, 430, 1.6 * st, { by: NEW, rot: 0.05 }); ring(275, 534, 70 + 6 * Math.sin(t * 8), red, st); ring(805, 344, 70 + 6 * Math.sin(t * 8), green, st); }
+      slip(lerp(540, 275, st), 860, 'yesterday', grey, { size: 54, k: g1 });
+      slip(805, 860, 'today', green, { size: 54, k: st });
+    }
+  });
+});
+
+// 3 · Resume, and say what changed. Or start again with a summary.
+shot(c('resume'), 'resume', t => {
+  const up = ease(t, W('resume', 9), 0.3), told = t > c('tell'), look = ease(t, c('check'), 0.4), go = ease(t, c('cross') - 0.9, 0.8, E.inOut), over1 = ease(t, c('cross'), 0.9, E.inOut);
+  const x = lerp(lerp(190, 400, go), 780, over1), y = lerp(OLD, NEW + 20, go);
+  stage(() => {
+    town(t, { by: NEW, k: 1 - 0.65 * look * (1 - over1) });
+    if (look) { bridge(NEW, 1); ring(540, NEW, 130 + 10 * Math.sin(t * 8), green, look * (1 - over1)); if (go <= 0) beam(250, OLD - 180, Math.atan2(NEW - OLD + 180, 290), 620, 0.42, green, 0.5 * look); }
+    if (up < 1) zzz(290, 560, t, 1 - up);
+    robot(x, y + 90, 0.68, t, { eyes: up, light: 0.5 + 0.5 * up, walk: (go > 0 && go < 1) || (over1 > 0 && over1 < 1) ? 1 : 0, arms: over1 >= 1 ? 1 : 0, carry: over1 >= 1 ? null : (a, b) => chart(a, b, 0.3, { by: look ? NEW : OLD }) });
+    slip(540, 980, '--resume town', green, { size: 60, k: pop(t, W('resume', 9)) * (told ? 0 : 1) });
+    bubble(360, 390, ['The bridge', 'moved.'], 200, { k: told ? pop(t, W('tell', 4)) * (1 - ease(t, c('check') - 0.1, 0.1)) : 0, size: 50 });
+    sparks(780, NEW, t, c('cross') + 0.9, green);
+  });
+});
+shot(c('fresh'), 'a fresh start', t => {
+  const mv = ease(t, c('fresh') + 0.4, 1.4, E.inOut), toss = ease(t, W('fresh', 7), 1.1, E.in), nu = ease(t, c('summary'), 0.5);
+  stage(() => {
+    town(t, { by: lerp(NEW, 560, mv), moved: mv, k: 1 - 0.7 * nu });
+    if (toss < 1) chart(540 + toss * 260, 560 - Math.sin(toss * 3) * 260 + toss * 900, 1.1, { rot: toss * 5 });
+    if (nu) {
+      robot(540, 1000, 1.15 * nu, t, { color: white, arms: ease(t, W('summary', 9), 0.3) * 0.5 });
+      const s = ease(t, W('summary', 8), 0.5, E.back);
+      if (s > 0) { solid(block(540 - 170 * s, 130, 340 * s, 260 * s, 14), white, 500, 220, 260, { lo: 0.75 }); if (s > 0.9) [0, 1, 2].forEach(i => { tick(430, 190 + i * 70, 0.5, green); line([[490, 190 + i * 70], [650 - i * 30, 190 + i * 70]], 14, '#000'); }); }
+    }
+  });
+});
+
+// 4 · Two roads, two agents, one map.
+shot(c('two'), 'the fork', t => {
+  const sp = ease(t, c('fork') + 0.3, 0.6, E.inOut), p = ease(t, c('roads'), 1.8, E.inOut), cmp = t > c('compare');
+  const road = (d, q) => [540 + d * Math.sin(Math.min(1, q * 1.4) * Math.PI / 2) * 330, 900 - q * 420];
+  stage(() => {
+    for (const d of [-1, 1]) for (let q = 0; q <= 1; q += 0.045) { const [x, y] = road(d, q); solid(circle(x, y, 26 - q * 9), p >= q && sp ? (d < 0 ? amber : pink) : grey, x, y, 26, { hi: p >= q && sp ? 0.9 : 0.45 }); }
+    flag(150, 260, 190, t, 'A', amber, { size: 50 }); flag(850, 260, 190, t, 'B', pink, { size: 50 });
+    if (sp <= 0) { robot(540, 1010, 0.85, t, { dir: Math.sin(t * 3) > 0 ? 1 : -1, carry: null }); chart(540, 620, 0.5); }
+    else for (const d of [-1, 1]) { const [x, y] = road(d, p), x0 = 540 + d * 130 * sp * (1 - p); robot(p > 0 ? lerp(x0, x, Math.min(1, p * 3)) : x0, y + 110, lerp(0.85, 0.62, p), t, { color: d < 0 ? amber : pink, dir: d, walk: p > 0 && p < 1 ? 1 : 0, carry: mapIn(1) }); }
+    slip(540, 130, 'fork_session', green, { size: 56, k: pop(t, c('fork') + 0.2) });
+    if (cmp) { const k = pop(t, c('compare')); dotted(330, 400, 750, 400, tone(white, 0.9), t); over(() => label('A or B?', 540, 480, { size: 70 * Math.max(0.01, k), color: white })); }
+  });
+});
+
+// 5 · Two careful-sounding answers.
+shot(c('traps'), 'two doors', (t, a) => stage(() => doors(t, a, 'AB')));
+shot(c('t1'), 'A · all of it, again', t => {
+  const dusk = ease(t, c('x1'), 1.2), s = -Math.PI + prog(t, c('t1'), c('x1') + 1) * Math.PI;
+  stage(() => {
+    town(t, { by: NEW, k: 1 - 0.65 * dusk });
+    if (dusk < 0.6) sun(540 + Math.cos(s) * 420, 330 + Math.sin(s) * 260, 44, t, 1 - dusk);
+    moon(880, 80, 60, dusk);
+    stroll(t, (t - c('t1')) * 2.6, NEW, { light: 1 - 0.3 * dusk });
+  });
+});
+shot(c('t2'), 'B · one after the other', t => {
+  const one = walkTo(t, c('t2') + 0.2, 1.8, -120, 900), two = walkTo(t, c('x2') + 0.4, 2, -120, 900), R = rng(3), m = ease(t, c('x2'), 0.5);
+  stage(() => {
+    for (const [y, color] of [[430, amber], [880, pink]]) solid(block(40, y, 1000, 60, 20), color, 400, y, 700, { hi: 0.4 });
+    for (let i = 0; i < 22; i++) { const x = 60 + R() * 940, low = R() > 0.4, k = low ? m : prog(one.x, x - 40, x + 40); if (k > 0) solid(() => o.ellipse(x, (low ? 890 : 440) + R() * 34, (34 + R() * 36) * k, 24 * k, 0, 0, 7), '#B5713A', x, low ? 900 : 450, 60, { lo: 0.8 }); }
+    robot(one.x, 430, 0.72, t, { ...one, light: t > c('x2') ? 0.35 : 1 });
+    if (t > c('x2')) robot(two.x, 880, 0.72, t, { ...two });
+    if (m) for (let i = 0; i < 7; i++) { const q = (t * 1.2 + i / 7) % 1; o.fillStyle = '#B5713A'; o.beginPath(); o.arc(120 + i * 140, 500 + q * 380, 17, 0, 7); o.fill(); }
+  });
+});
+shot(c('final'), 'is it still true', t => {
+  const p = ease(t, c('last') - 0.1, 0.6, E.inOut);
+  stage(() => {
+    ground();
+    robot(540, 960, 0.9, t, { eyes: p, light: 0.5 + 0.5 * p, arms: p });
+    zzz(640, 470, t, 1 - p);
+    chart(lerp(540, 430, p), lerp(250, 260, p), lerp(0.9, 1.5, p), { rot: 0.04 * Math.sin(t * 2) });
+    ask(860, 270, 300, amber, p);
+  });
+});
+setEnding(c('final'), window.TIMING.lastWordEnd + 2.2 - c('final'), 0.6, 0.5);
+ready();
+</script>

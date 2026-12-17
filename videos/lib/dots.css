@@ -1,0 +1,9 @@
+@font-face { font-family: "JBM"; src: url(../../node_modules/@expo-google-fonts/jetbrains-mono/400Regular/JetBrainsMono_400Regular.ttf); font-weight: 400; }
+@font-face { font-family: "JBM"; src: url(../../node_modules/@expo-google-fonts/jetbrains-mono/700Bold/JetBrainsMono_700Bold.ttf); font-weight: 700; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1080px; height: 1920px; overflow: hidden; background: #000; }
+#stage, #set, #flash, #fade { position: absolute; inset: 0; }
+#bg { position: absolute; left: 0; top: 0; }
+#flash { background: #fff; opacity: 0; }
+#fade { background: #000; opacity: 0; }
+#caps { display: none; }

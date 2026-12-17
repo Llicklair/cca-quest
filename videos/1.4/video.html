@@ -1,0 +1,151 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>1.4</title>
+<link rel="stylesheet" href="../lib/dots.css">
+<div id="set"></div>
+<canvas id="bg" width="1080" height="1920"></canvas>
+<div id="stage"></div>
+<div id="caps"></div><div id="flash"></div><div id="fade"></div>
+<script src="timing.js"></script>
+<script src="../studio/engine.js"></script>
+<script src="../lib/dots.js"></script>
+<script>
+const RULE = ['check who', 'it is'];
+const thief = (x, y, s, t, opt) => person(x, y, s, t, { color: red, mask: true, phone: false, mood: 0.8, ...opt });
+function idCard(x, y, s) {
+  solid(block(x - 80 * s, y - 52 * s, 160 * s, 104 * s, 12 * s), green, x, y, 110 * s, { lo: 0.7 });
+  o.fillStyle = '#000'; o.beginPath(); o.arc(x - 38 * s, y - 12 * s, 19 * s, 0, 7); o.fill(); o.beginPath(); o.ellipse(x - 38 * s, y + 28 * s, 30 * s, 15 * s, 0, 0, 7); o.fill();
+  for (const d of [-18, 14]) line([[x + 10 * s, y + d * s], [x + 60 * s, y + d * s]], 10 * s, '#000');
+}
+// The gate: two posts, a lintel, and bars that go up (up: 0..1).
+function gate(x, up, light = 1) {
+  o.save(); o.beginPath(); o.rect(x - 130, 330, 260, 640); o.clip();
+  for (let i = -2; i <= 2; i++) line([[x + i * 44, 350 - up * 620], [x + i * 44, 950 - up * 620]], 20, tone(white, light));
+  for (const y of [480, 800]) line([[x - 110, y - up * 620], [x + 110, y - up * 620]], 18, tone(white, 0.8 * light));
+  o.restore();
+  for (const d of [-130, 130]) solid(block(x + d - 26, 300, 52, 660, 12), grey, x + d, 560, 380, { hi: 0.8 * light });
+  solid(block(x - 170, 260, 340, 70, 16), grey, x, 290, 200, { hi: 0.9 * light });
+}
+
+// 1 · The rule holds three times.
+shot(0, 'the rule', t => {
+  const gone = t > c('gone'), came = c('skip') - 0.1;
+  stage(() => {
+    ground();
+    sign(540, 170, RULE, { s: 1 + 0.12 * ease(t, c('rule'), 0.25) * (1 - ease(t, c('rule') + 0.6, 0.4)), light: t < c('rule') ? 0.6 : 1 });
+    [cyan, amber, pink].forEach((color, i) => {
+      const a = c(`c${i + 1}`), x = t < a + 0.4 ? lerp(-200, 200, ease(t, a - 0.8, 0.7)) : lerp(200, -260, ease(t, a + 0.45, 0.6, E.in));
+      if (t < a - 0.8 || x < -250) return;
+      person(x, 960, 0.95, t, { color, phone: false, mood: 0.5 });
+      if (t > a) { ring(x, 660, 130, green, 1 - prog(t, a, a + 0.7), 16); tick(x, 430, 1.2, green); }
+    });
+    const tx = gone ? lerp(230, -280, ease(t, c('gone') + 1.1, 1.1, E.in)) : lerp(-220, 230, ease(t, came, 0.9));
+    if (t > came) thief(tx, 960, 1.05, t);
+    if (!gone) bubble(330, 390, ["I'm Ana."], 250, { k: pop(t, came + 0.9) });
+    robot(800, 960, 1.1, t, { dir: -1, eyes: t > came + 0.8 ? 0.2 : 1 });
+    if (gone) { const p = ease(t, c('gone') + 0.1, 0.7, E.inOut); coin(lerp(620, tx + 120, p), lerp(740, 800, p) - Math.sin(p * Math.PI) * 200, 70, t, { spin: p < 1 ? 1 : 0 }); }
+  });
+}, { hard: true });
+
+// 2 · A sign on the wall, and the twelve in a hundred it does not stop.
+shot(c('sign'), 'the sign', t => {
+  stage(() => {
+    ground();
+    sign(540, 230, RULE, { s: 1.35 });
+    [amber, cyan, pink].forEach((color, i) => {
+      const a = c('most') + i * 0.5 - 0.3, x = lerp(-150, 560 + (1 - i) * 240, ease(t, a, 0.9));
+      if (t > a) { robot(x, 960, 0.75, t, { color, walk: t < a + 0.9 ? 1 : 0 }); if (t > a + 0.9) tick(x, 560, 0.8, green); }
+    });
+    const r = walkTo(t, c('some') + 0.2, 2, -160, 1260);
+    if (t > c('some')) robot(r.x, 1040, 0.85, t, { ...r, color: red });
+  }, camTo({ x: 540, y: 340, z: 1.6 }, CAM, ease(t, c('sign') + 0.4, 1.2, E.inOut)));
+});
+shot(c('twelve'), 'twelve in a hundred', (t, a) => stage(() => {
+  const R = rng(9), bad = new Set(), money = ease(t, c('money'), 0.4);
+  while (bad.size < 12) bad.add(Math.floor(R() * 100));
+  let n = 0;
+  for (let i = 0; i < 100; i++) {
+    const col = i % 10, row = i / 10 | 0, x = 120 + col * 93, y = 110 + row * 93, k = ease(t, a + (col + row) * 0.05, 0.3, E.back);
+    const hot = bad.has(i) && t > W('twelve', 5) + (n++) * 0.07, look = { hi: hot ? 1 : 0.6 - 0.4 * money };
+    if (hot && money > 0.5) { coin(x, y, 42, t); continue; }
+    solid(circle(x, y - 12, 18 * k), hot ? red : green, x, y - 12, 20, look);
+    solid(() => o.ellipse(x, y + 28, 30 * k, 18 * k, 0, 0, 7), hot ? red : green, x, y + 24, 30, look);
+  }
+}));
+
+// 3 · The gate.
+shot(c('gate'), 'the gate', t => {
+  const up = t < c('gate') + 0.8 ? 1 - ease(t, c('gate') + 0.3, 0.45, E.in) : ease(t, c('opens') + 0.2, 0.5), out = t > c('opens'), back = t > c('customer');
+  const push = t > c('try') + 1.2 && !back ? Math.max(0, Math.sin((t - c('try') - 1.2) * 7)) : 0, checked = W('customer', 9);
+  const r = out ? walkTo(t, c('opens') + 0.6, 1.1, 250, 450) : t > c('try') ? walkTo(t, c('try'), 1.1, 120, 250) : { x: 120 };
+  stage(() => {
+    ground();
+    vault(870, 960, 0.95, t, { open: ease(t, c('opens') + 0.9, 0.5) });
+    gate(540 + push * 8, up);
+    robot(r.x + push * 25, 960, 0.9, t, { ...r, carry: back ? (x, y) => idCard(x, y, 0.8 * pop(t, W('customer', 1))) : null });
+    if (t > c('shut') && !back) ring(540, 620, 190 + 14 * Math.sin(t * 12), red, 0.8);
+    bubble(290, 190, ['process_refund'], 250, { k: pop(t, W('try', 5)) * (1 - ease(t, c('customer') - 0.1, 0.1)) });
+    slip(280, 150, 'get_customer', green, { size: 50, k: pop(t, W('customer', 1)) });
+    if (t > checked) tick(280, 290, 1.3 * pop(t, checked), green);
+    sparks(540, 400, t, c('opens') + 0.2, green, 30);
+  });
+});
+shot(c('stranger'), 'stuck outside', t => {
+  const b = ease(t, c('ana'), 0.5, E.inOut);
+  stage(() => {
+    ground();
+    thief(180 + Math.abs(Math.sin(t * 5)) * 45 * (1 - b), 960, 1, t, { mood: -1, light: 1 - 0.5 * b });
+    if (b) { person(890, 960, 1.05, t, { mood: 1, phone: false, light: b }); coin(890, lerp(100, 380, E.out(b)), 70, t); sparks(890, 400, t, c('ana') + 0.3, amber); }
+    else vault(880, 960, 0.9, t);
+    gate(540, 0);
+  });
+});
+
+// 4 · The handoff: not a cry for help, the whole case.
+shot(c('human'), 'the handoff', t => {
+  const pack = t > c('pack'), lost = W('note', 8);
+  const CASE = [['Ana, customer 4471', pink], ['charged twice', red], ['$49', amber], ['refund one charge', green]];
+  stage(() => {
+    ground();
+    robot(210, 960, 1, t, { arms: pack ? 0.4 : 0 });
+    person(850, 960, 1.1, t, { color: amber, phone: false, mood: pack ? lerp(-0.4, 1, ease(t, c('p4') + 0.4, 0.4)) : t > c('note') ? -0.8 : 0.4 });
+    if (pack) CASE.forEach(([text, color], i) => fly(t, c(`p${i + 1}`), 0.5, [280, 560], [540, 90 + i * 105], (x, y) => slip(x, y, text, color, { size: 48 }), { arc: 60, stay: true }));
+    else {
+      fly(t, W('note', 2), 0.8, [300, 620], [540, 600], (x, y) => slip(x, y, 'help', white, { size: 60, rot: 0.1 }), { arc: 140, stay: true });
+      if (t > lost) [0, 1, 2].forEach(i => ask(760 + i * 95, 340 - (i % 2) * 60, 120, red, ease(t, lost + i * 0.15, 0.2)));
+    }
+  });
+});
+
+// 5 · A bigger sign is still a sign.
+shot(c('traps'), 'better signs', t => {
+  const big = ease(t, c('x1'), 0.4, E.back), pics = ease(t, c('t2') + 0.2, 0.4, E.back);
+  stage(() => {
+    ground();
+    if (t < c('t1')) { person(250, 960, 1.15, t, { color: grey, phone: false, mood: 1 }); sign(730, 480, RULE, { s: 1.2 + 0.06 * Math.sin(t * 6) }); return; }
+    sign(540, 250, t > c('x1') ? ['CHECK WHO', 'IT IS!!!'] : RULE, { s: 1 + 0.75 * big - 0.5 * pics });
+    if (pics > 0) for (let i = 0; i < 3; i++) {
+      const x = 240 + i * 300;
+      solid(block(x - 110, 440, 220 * pics, 160 * pics, 14), white, x, 520, 170, { lo: 0.7 });
+      if (pics < 0.8) continue;
+      o.fillStyle = '#000'; o.beginPath(); o.arc(x - 38, 500, 24, 0, 7); o.fill(); o.beginPath(); o.ellipse(x - 38, 558, 38, 22, 0, 0, 7); o.fill();
+      line([[x + 20, 525], [x + 42, 549], [x + 82, 495]], 14, '#000');
+    }
+    for (const k of ['x1', 'x2']) { const q = walkTo(t, c(k) - 0.1, 1.6, -220, 1300); if (q.walk) thief(q.x, 1010, 0.75, t); }
+  });
+});
+shot(c('final'), 'build the gate', t => {
+  const hit = c('last') + 0.35, d = ease(t, c('last'), 0.35, E.in), q = walkTo(t, c('final'), 2.6, -200, 200);
+  stage(() => {
+    ground();
+    sign(540, 130, RULE, { s: 0.9, light: 1 - 0.85 * d });
+    vault(890, 960, 0.85, t);
+    gate(540, 1 - d);
+    thief(q.x, 960, 0.95, t, { mood: d >= 1 ? -1 : 0.8 });
+    const p = prog(t, hit, hit + 0.8);
+    if (p > 0 && p < 1) for (let i = 0; i < 12; i++) { o.fillStyle = tone(grey, 1 - p); o.beginPath(); o.arc(540 + (i - 5.5) * 50 * (1 + p), 950 - Math.sin(p * 3) * 60, 14, 0, 7); o.fill(); }
+  });
+});
+setEnding(c('final'), window.TIMING.lastWordEnd + 2 - c('final'), 0.6, 0.5);
+ready();
+</script>

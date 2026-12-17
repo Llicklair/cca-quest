@@ -70,7 +70,11 @@ Con pinta de terminal (JetBrains Mono, verde fósforo sobre negro) y cinco pesta
   se recorre paso a paso o una comparación de dos enfoques con pestañas ("míralo"), y un ejercicio de
   clasificar casos, de fácil a difícil, con corrección al momento ("pruébalo"). Los términos del glosario
   se pueden tocar dentro de la lección para ver su definición.
-- **`cards`**: 140 fichas para girar y puntuarse uno mismo, con repetición espaciada.
+- **`videos`**: clips verticales de alrededor de un minuto, uno por lección (de momento, los del dominio 1). Cada uno
+  cuenta una historia dibujada, con narrador y subtítulos: qué falla, por qué y cómo se hace bien. Al acabar, las
+  fichas de esa lección preguntan lo mismo sin el vídeo delante. Las lecciones sin clip abren directamente sus fichas, y
+  desde aquí se repasa también el mazo entero: 146 fichas para girar y puntuarse uno mismo, con repetición
+  espaciada. Ver [Vídeos](#vídeos).
 - **`grep`**: glosario de 68 términos del examen con buscador y filtro por dominio.
 - **`config`**: hora del recordatorio, idioma de la teoría y reinicio del progreso.
 
@@ -120,6 +124,25 @@ npx tsc --noEmit
 npx expo lint
 npm run web         # probar en el navegador (sin avisos ni vibración)
 ```
+
+## Vídeos
+
+Cada clip es una página que se pinta fotograma a fotograma y siempre sale igual. Está en `videos/<ts>/`: el guion
+([script.md](videos/1.1/script.md), con marcas `{#así}` en las palabras donde pasa algo) y la animación
+([video.html](videos/1.1/video.html)), con las piezas de [videos/lib/dots.js](videos/lib/dots.js). El formato del
+guion, los tiempos y el motor son de Insane Marketing Studio (`videos/studio`, licencia MIT).
+
+```bash
+npm install --no-save playwright-core   # además, ffmpeg y Google Chrome
+node videos/draft-voice.mjs 1.1             # la voz, en borrador (solo en Windows)
+node videos/render.mjs 1.1 stills 1,5,20   # imágenes sueltas en videos/1.1/out
+node videos/render.mjs 1.1                 # public/videos/1.1-en.mp4, y su duración
+```
+
+Para añadir uno: su carpeta, renderizarlo y su entrada en [src/videos.ts](src/videos.ts). La voz y los subtítulos,
+que van en la imagen, están en inglés. La voz de ahora es la que trae Windows, de borrador: la definitiva se hace
+con `studio voice` (ElevenLabs), que deja los mismos archivos, y al volver a renderizar todo se ajusta a ella. Se publican con la web y la app los baja de allí, así que no pesan en la
+APK; un clip nuevo se ve en el móvil cuando la web ya está publicada.
 
 ## Sincronizar móvil y PC
 

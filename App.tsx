@@ -24,6 +24,7 @@ import {
   rollDay,
   roundPool,
   sessionBonus,
+  watchVideo,
   type Lang,
   type Profile,
   type Progress,
@@ -38,7 +39,6 @@ import { LESSONS } from './src/lessons';
 import { ensurePermission, reschedule, testNotification } from './src/notify';
 import { checkUpdate, type UpdateInfo } from './src/update';
 import { BANK, LEVEL_BANK } from './src/bank';
-import { Cards } from './src/screens/cards';
 import { Config } from './src/screens/config';
 import { Exam, type Slot } from './src/screens/exam';
 import { Misses } from './src/screens/misses';
@@ -47,6 +47,7 @@ import { LessonList, LessonView } from './src/screens/learn';
 import { Live } from './src/screens/live';
 import { publishMe } from './src/screens/rank';
 import { Done, RoundView, Status, newRound, type Round } from './src/screens/play';
+import { Videos } from './src/screens/videos';
 import { parseRoom } from './src/live';
 import { Shield } from './src/shield';
 import { load, save, wipe } from './src/storage';
@@ -54,9 +55,9 @@ import { useSync } from './src/sync';
 import { Boot, LangToggle, Rain, ThemeToggle, Txt, confirmAction } from './src/term';
 import { c, setTheme, themed } from './src/theme';
 
-type Tab = 'play' | 'learn' | 'cards' | 'grep' | 'config';
+type Tab = 'play' | 'learn' | 'videos' | 'grep' | 'config';
 type PlayView = 'status' | 'round' | 'done' | 'exam' | 'misses' | 'live';
-const TABS: Tab[] = ['play', 'learn', 'cards', 'grep', 'config'];
+const TABS: Tab[] = ['play', 'learn', 'videos', 'grep', 'config'];
 
 const PUBLISH_MS = 5_000;
 // Centrar las preguntas en una columna: solo en la web y guardado en este navegador, no en el progreso.
@@ -152,7 +153,11 @@ function Main() {
       if (examRunning || liveRunning) return true;
       if (tab === 'learn' && lesson) setLesson(null);
       else if (tab === 'play' && (view === 'done' || view === 'exam' || view === 'misses' || view === 'live')) setView('status');
-      else if (tab !== 'play') setTab('play');
+      else if (tab !== 'play') {
+        // Un clip o un mazo a medias se cierran al salir de su pestaña, sin avisar de que paran.
+        setDeckRunning(false);
+        setTab('play');
+      }
       else return false;
       return true;
     });
@@ -264,6 +269,14 @@ function Main() {
     if (r.levelUp) celebrate();
   };
 
+  const markWatched = (ts: string) => {
+    const r = watchVideo(p, ts, today());
+    if (r.gained) commit(r.progress);
+    feel.good();
+    if (r.levelUp) celebrate();
+    return r.gained;
+  };
+
   const gradeCard = (id: string, knew: boolean) => {
     const r = reviewCard(p, id, knew, today());
     commit(r.progress);
@@ -312,6 +325,7 @@ function Main() {
   const practiced = round?.lessonTs;
   const afterPracticed = practiced ? nextLesson(practiced) : undefined;
   const openLesson = (ts: string | null) => {
+    setDeckRunning(false);
     setLesson(ts);
     setTab('learn');
   };
@@ -376,7 +390,7 @@ function Main() {
                 setLesson(ts);
                 setTab('learn');
               }}
-              onCards={() => setTab('cards')}
+              onCards={() => setTab('videos')}
               onMisses={() => setView('misses')}
               onLive={() => setView('live')}
               onProfile={setProfile}
@@ -462,7 +476,7 @@ function Main() {
             ) : (
               <LessonList p={p} onOpen={setLesson} />
             ))}
-          {tab === 'cards' && <Cards p={p} onReview={gradeCard} onRunning={setDeckRunning} />}
+          {tab === 'videos' && <Videos p={p} onWatched={markWatched} onReview={gradeCard} onRunning={setDeckRunning} onLesson={openLesson} />}
           {tab === 'grep' && <Glossary p={p} />}
           {tab === 'config' && (
             <Config

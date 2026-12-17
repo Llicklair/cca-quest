@@ -1,0 +1,140 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>1.5</title>
+<link rel="stylesheet" href="../lib/dots.css">
+<div id="set"></div>
+<canvas id="bg" width="1080" height="1920"></canvas>
+<div id="stage"></div>
+<div id="caps"></div><div id="flash"></div><div id="fade"></div>
+<script src="timing.js"></script>
+<script src="../studio/engine.js"></script>
+<script src="../lib/dots.js"></script>
+<script>
+const RAW = ['1767225600', '2026-01-01T00:00Z', 'status: 3'], CLEAN = ['Jan 1, 2026', 'Jan 1, 2026', 'late'], TOOL = [pink, amber, white];
+function parcel(x, y, s, light = 1) {
+  solid(block(x - 70 * s, y - 60 * s, 140 * s, 120 * s, 10), amber, x, y, 100 * s, { hi: 0.8 * light });
+  line([[x, y - 58 * s], [x, y + 58 * s]], 16 * s, tone(red, light)); line([[x - 68 * s, y], [x + 68 * s, y]], 16 * s, tone(red, light));
+}
+// A tool: a machine on legs, with a light.
+const tool = (x, y, s, i, on = 1) => at(x, y, s, () => { solid(block(-90, -110, 180, 130, 22), TOOL[i], -20, -60, 130, { hi: 0.3 + 0.6 * on }); for (const d of [-55, 55]) line([[d, 20], [d, 50]], 20, tone(TOOL[i], 0.5)); solid(circle(0, -130, 20), TOOL[i], 0, -130, 22, { hi: on, lo: 0.6 }); o.fillStyle = '#000'; o.beginPath(); o.roundRect(-55, -70, 110, 34, 10); o.fill(); });
+// A doorway in a wall; the guard stands in front of it.
+const wall = x => { for (const d of [-150, 150]) solid(block(x + d - 20, 400, 40, 560, 8), grey, x + d, 600, 340, { hi: 0.6 }); solid(block(x - 190, 360, 380, 56, 14), grey, x, 380, 220, { hi: 0.75 }); };
+// The guard: a robot with a cap.
+function guard(x, y, s, t, opt = {}) {
+  robot(x, y, s, t, { color: cyan, ...opt });
+  const k = opt.light ?? 1;
+  solid(block(x - 78 * s, y - 448 * s, 156 * s, 56 * s, 18 * s), white, x, y - 420 * s, 100 * s, { hi: k, lo: 0.6 }); line([[x - 100 * s, y - 392 * s], [x + 100 * s, y - 392 * s]], 18 * s, tone(white, k));
+}
+
+// 1 · Three tools, three languages.
+shot(0, 'the parcel', t => stage(() => {
+  ground();
+  person(280, 960, 1.15, t, { mood: -0.7 });
+  claude(790, 420, 150, t, { talk: 0.3 });
+  parcel(640, 890, 1 + 0.05 * Math.sin(t * 5), ease(t, 0.4, 0.4));
+  bubble(310, 190, ['Where is my', 'parcel?'], 290, { k: pop(t, 0.5) });
+}), { hard: true });
+shot(c('tools'), 'three languages', t => {
+  const keys = ['unix', 'iso', 'code'], lost = ease(t, c('guess'), 0.4);
+  stage(() => {
+    ground();
+    claude(540, 250, 140, t, { talk: 0.2 + 0.8 * lost });
+    keys.forEach((k, i) => {
+      const x = 190 + i * 350, on = ease(t, c('tools') + i * 0.2, 0.3), y = [620, 520, 620][i];
+      tool(x, 910, on, i, t > c(k) ? 1 : 0.4);
+      fly(t, c(k), 0.6, [x, 800], [x, y], (a, b) => slip(a, b, RAW[i], TOOL[i], { size: i === 1 ? 36 : 42 }), { arc: 0, stay: true });
+      if (lost) dotted(x, y - 50, 540 + (i - 1) * 120, 400, tone(red, lost), t);
+    });
+    if (lost) [[290, 130], [790, 120], [850, 330]].forEach(([x, y]) => ask(x, y, 120, red, lost));
+  });
+});
+shot(c('wrong'), 'a wrong guess', t => stage(() => {
+  ground();
+  claude(760, 480, 160, t, { talk: 1 });
+  bubble(680, 170, ["It's on time!"], 750, { k: pop(t, c('wrong') + 0.1), size: 54 });
+  person(280, 960, 1.2, t, { mood: -1, phone: false });
+}));
+
+// 2 · The guard on the way in: every result comes out in the same shape.
+shot(c('post'), 'the guard in', t => {
+  const work = t > c('press'), clean = ease(t, c('clean'), 0.4);
+  stage(() => {
+    ground();
+    wall(540);
+    claude(230, 420, 135, t, { talk: 0.2 + 0.6 * clean });
+    for (let i = 0; i < 3; i++) tool(950, 330 + i * 290, 0.75, i);
+    const s = 1 + 0.08 * (work && !clean ? Math.abs(Math.sin(t * 9)) : 0);
+    guard(540, 960, 0.95 * s, t, { dir: 1, arms: work && !clean ? Math.abs(Math.sin(t * 9)) : t > c('catch') && !work ? 0.6 : 0 });
+    for (let i = 0; i < 3; i++) {
+      const a = c('catch') + i * 0.35, b = c('press') + 0.35 + i * 0.5, y = 270 + i * 290;
+      if (t < b) fly(t, a, 0.9, [900, y], [760, 330 + i * 105], (x, q) => slip(x, q, RAW[i], TOOL[i], { size: 34 }), { arc: 0, stay: true });
+      else fly(t, b, 0.8, [560, 620], [225, 720 + i * 90], (x, q) => slip(x, q, CLEAN[i], green, { size: 42 }), { arc: 80, stay: true });
+    }
+    slip(540, 120, 'PostToolUse', cyan, { size: 54, k: pop(t, W('post', 9)) });
+    sparks(230, 420, t, c('clean'), green, 30);
+  });
+});
+
+// 3 · The guard on the way out.
+shot(c('second'), 'the guard out', t => {
+  const no = t > c('stop') + 1.4, turn = ease(t, c('turn'), 0.5), up = c('human');
+  const ox = t < c('big') ? 330 : lerp(330, 455, ease(t, c('big') + 0.4, 1)), x = no && t < up ? ox - 30 * Math.exp(-(t - c('stop') - 1.4) * 4) : ox;
+  stage(() => {
+    ground();
+    wall(640);
+    claude(200, 330, 125, t, { talk: t > c('big') && t < c('limit') ? 1 : 0.2 });
+    if (turn < 1) vault(900, 960, 0.8, t, { light: 1 - turn });
+    if (turn) { person(890, 960, 0.95, t, { color: amber, phone: false, light: turn, mood: t > up + 1 ? 1 : 0 }); }
+    guard(640, 960, 0.95, t, { dir: -1, arms: no && t < up ? 1 : 0.15 });
+    if (no && t < c('turn')) ring(640, 640, 220 + 14 * Math.sin(t * 12), red, 0.8);
+    if (t > c('big') && t < up) { coin(x, 740, 60, t, { spin: 0 }); slip(x - 30, 850, '$900', amber, { size: 50 }); }
+    fly(t, up, 1.2, [455, 740], [890, 830], (a, b, p) => { coin(a, b, 60, t, { spin: p < 1 ? 1 : 0 }); if (p < 1) slip(a, b + 110, '$900', amber, { size: 50 }); }, { arc: 520, stay: true });
+    if (t > c('limit') - 0.1) { const k = pop(t, c('limit')); sign(640, 210, ['max $500'], { s: 0.95 * Math.max(0.01, k), color: red }); }
+  });
+});
+
+// 4 · Three shortcuts.
+shot(c('traps'), 'three doors', (t, a) => stage(() => doors(t, a, 'ABC')));
+shot(c('t1'), 'A · in the prompt', t => {
+  const p = ease(t, c('x1') + 0.1, 1.2, E.inOut);
+  stage(() => {
+    ground();
+    claude(230, 450, 150, t, { talk: p ? 1 : 0.2 });
+    sign(620, 190, ['max $500', 'please'], { s: 1.2 });
+    vault(880, 960, 0.8, t, { money: p <= 0, open: ease(t, c('x1'), 0.3) });
+    if (p > 0) { coin(lerp(880, 400, p), lerp(800, 840, p) - Math.sin(p * Math.PI) * 260, 80, t, { spin: p < 1 ? 2 : 0 }); slip(lerp(880, 400, p), lerp(800, 840, p) - Math.sin(p * Math.PI) * 260 + 130, '$900', amber, { size: 50 }); }
+  });
+});
+shot(c('t2'), 'B · guess the dates', t => {
+  const bad = ease(t, c('x2'), 0.3), n = Math.floor(t * 5) % 3;
+  stage(() => {
+    ground();
+    claude(540, 340, 170, t, { talk: 1 });
+    ['Jan 1?', 'Dec 31?', '1970?'].forEach((k, i) => slip(200 + i * 340, 800, k, bad ? (i === 2 ? red : grey) : n === i ? white : grey, { size: 56, k: bad && i === 2 ? 1.25 : 1, light: bad ? (i === 2 ? 1 : 0.35) : n === i ? 1 : 0.5 }));
+  });
+});
+shot(c('t3'), 'C · a dead end', t => {
+  const out = ease(t, c('x3'), 1.2);
+  stage(() => {
+    ground();
+    wall(700);
+    guard(700, 960, 1, t, { dir: -1, arms: 1 - out });
+    person(260, 960, 1.15, t, { mood: -1, phone: false, light: 1 - 0.6 * out });
+    envelope(500, 900, 1.1);
+    if (out > 0.2) for (let i = 0; i < 6; i++) line([[500 - 70 + i * 26, 830 - i % 2 * 20], [500 - 40 + i * 26, 800 - i % 3 * 18]], 4, tone(grey, out * 0.8)); // cobwebs
+    zzz(520, 760, t, out);
+  });
+});
+
+// 5 · Asking, and making sure.
+shot(c('final'), 'the guard', t => {
+  const p = ease(t, c('last') - 0.1, 0.5, E.inOut);
+  stage(() => {
+    ground();
+    sign(lerp(540, 220, p), lerp(420, 260, p), ['please?'], { s: lerp(1.5, 0.75, p), light: 1 - 0.6 * p });
+    if (p) { beam(600, 20, Math.PI / 2, 940, 0.55, cyan, 0.45 * p); guard(600, 960, 1.35, t, { light: p }); }
+  });
+});
+setEnding(c('final'), window.TIMING.lastWordEnd + 2 - c('final'), 0.6, 0.5);
+ready();
+</script>

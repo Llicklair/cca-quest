@@ -1,0 +1,172 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>1.1</title>
+<link rel="stylesheet" href="../lib/dots.css">
+<div id="set"></div>
+<canvas id="bg" width="1080" height="1920"></canvas>
+<div id="stage"></div>
+<div id="caps"></div><div id="flash"></div><div id="fade"></div>
+<script src="timing.js"></script>
+<script src="../studio/engine.js"></script>
+<script src="../lib/dots.js"></script>
+<script>
+// 1 · Ana waits, asks, and believes the agent.
+function refund(t) {
+  const e = ease(t, c('ask'), 0.7, E.inOut), r = walkTo(t, c('ask'), 1, 1300, 800);
+  const glad = ease(t, c('smile'), 0.4);
+  stage(() => {
+    ground();
+    person(lerp(540, 290, e), 960, lerp(1.5, 1.2, e), t, { mood: lerp(-0.6, 1, glad) });
+    if (e < 1) for (let i = 0; i < 7; i++) {                       // the week, day by day
+      const on = t > W('hook', 3 + i * 0.6 | 0), x = 540 + (i - 3) * 110, a = (1 - e);
+      solid(circle(x, 150, 34), on ? red : grey, x, 150, 36, { hi: (on ? 1 : 0.3) * a, lo: 0.5 });
+    }
+    if (e > 0) robot(r.x, 960, 1.15, t, { ...r, dir: -1 });
+    bubble(330, 210, ['Where is my', 'refund?'], 290, { k: pop(t, W('ask', 2)) * (1 - ease(t, c('said') - 0.1, 0.1)) });
+    bubble(700, 210, ['All done! Your', 'refund is sent.'], 800, { k: pop(t, c('said')), color: green });
+    sparks(290, 480, t, c('smile'), INK.pink);
+  });
+}
+shot(0, 'the refund', refund, { hard: true });
+shot(c('empty'), 'the vault', (t, a, b) => {
+  const p = prog(t, a, b), hit = W('empty', 3);
+  stage(() => {
+    ground();
+    for (let i = 0; i < 3; i++) { const q = (t * 0.8 + i / 3) % 1; if (t > hit) { o.strokeStyle = tone(red, (1 - q) * 0.8); o.lineWidth = 12; o.beginPath(); o.arc(540, 560, 200 + q * 420, 0, 7); o.stroke(); } }
+    vault(540, 960, 1.95, t, {});
+  }, { x: 540, y: lerp(540, 560, p), z: lerp(1, 1.25, p) });
+});
+
+// 2 · Rewind: the same scene run backwards, then what Claude really sent.
+shot(c('rewind'), 'rewind', (t, a, b) => {
+  refund(lerp(c('empty') - 0.1, c('ask') - 0.2, prog(t, a, b)));
+  const R = rng(Math.floor(t * 15));
+  g.fillStyle = '#000';
+  for (let i = 0; i < 9; i++) g.fillRect(0, TOP + R() * 1080, 1080, 6 + R() * 26);
+  dotText('◀◀', 540, 700, 420, t, a, { color: white, rows: 12, max: 26 });
+}, { hard: true });
+shot(c('claude'), 'two things', t => {
+  const inn = walkTo(t, c('claude'), 1.5, -120, 240), out = walkTo(t, c('left') - 0.1, 1.6, 240, -260);
+  const r = t < c('left') - 0.1 ? inn : out, deaf = ease(t, c('ignored'), 0.4), near = ease(t, c('meaning'), 0.6, E.inOut) * (1 - ease(t, c('ignored') - 0.3, 0.5, E.inOut));
+  const gave = t > c('claude') + 1.6;
+  stage(() => {
+    ground();
+    claude(560, 560, 150, t, { talk: t > c('two') && t < c('meaning') ? 1 : 0.15, light: 1 - 0.5 * deaf });
+    if (gave) { const q = prog(t, c('claude') + 1.6, c('claude') + 2.1); if (q < 1) envelope(lerp(430, 560, q), lerp(730, 560, q), 1 - q * 0.8); }
+    flag(790, 960, 620, t, 'tool_use', amber, { up: ease(t, c('flag'), 0.7), light: 1 - 0.35 * deaf + 0.35 * ease(t, c('left'), 0.5), rays: Math.max(ease(t, W('meaning', 2), 0.3) * near, ease(t, c('left'), 0.4)) });
+    robot(r.x, 960, 0.95, t, { ...r, carry: gave ? null : (x, y) => envelope(x, y, 0.8) });
+    bubble(350, 190, ['All done! Your', 'refund is sent.'], 500, { k: pop(t, c('words')) * (1 + 0.1 * deaf), light: 1 - 0.6 * near });
+  }, camTo(CAM, { x: 880, y: 420, z: 1.6 }, near));
+});
+
+// 3 · The same job done right: Claude, the vault, and back, until the flag changes.
+shot(c('loop'), 'the loop', t => {
+  const NEAR = 300, FAR = 520, laps = c('round'), done = W('green', 3);
+  let r, carry = null;
+  const paper = (x, y) => envelope(x, y, 0.8), money = (x, y) => coin(x, y, 56, t, { spin: 0 });
+  if (t < c('run')) { r = walkTo(t, c('carry') + 0.1, 1.5, 620, NEAR); if (t < c('raise')) carry = paper; }
+  else if (t < c('bring')) { r = walkTo(t, c('run'), 1.3, NEAR, FAR); if (t > c('bring') - 0.35) carry = money; }
+  else if (t < laps) { r = walkTo(t, c('bring'), 1.4, FAR, NEAR); carry = money; }
+  else if (t < done) { const p = (t - laps) / (done - laps) * 4 * Math.PI; r = { x: lerp(NEAR, FAR, 0.5 - 0.5 * Math.cos(p)), walk: 1, dir: Math.sin(p) >= 0 ? 1 : -1 }; carry = r.dir > 0 ? null : money; }
+  else r = { x: lerp(NEAR, 420, ease(t, done, 0.3)), walk: 0, dir: 1, arms: ease(t, done, 0.25) };
+  const open = ease(t, c('run') + 1.9, 0.6) * (t < laps ? 1 - ease(t, c('sees'), 0.5) : 0) + (t >= laps && t < done ? Math.pow(Math.sin((t - laps) * 4), 2) : 0);
+  const won = t >= done;
+  stage(() => {
+    ground();
+    if (t >= laps) for (let i = 0; i < 22; i++) {                  // the track of the loop
+      const a = i / 22 * Math.PI * 2 + (won ? 0 : t * 3); o.fillStyle = tone(won ? green : white, 0.9);
+      o.beginPath(); o.arc(540 + Math.cos(a) * 470, 985 + Math.sin(a) * 42, 10, 0, 7); o.fill();
+    }
+    vault(840, 960, 0.95, t, { open, spin: ease(t, c('run') + 1.2, 1, E.inOut) * 6 + (t >= laps && !won ? t * 7 : 0), money: t < c('bring') - 0.35 || (t >= laps && !won) });
+    const seen = ease(t, c('sees'), 0.35) * (t < laps ? 1 : 0);
+    if (seen) { o.fillStyle = tone(cyan, 0.34 * seen); o.beginPath(); o.moveTo(230, 330); o.lineTo(20, 830); o.lineTo(330, 830); o.fill(); }
+    claude(230, 290, 130, t, { talk: t > c('raise') && t < c('run') ? 1 : 0.2 + 0.8 * seen });
+    flag(440, 960, 830, t, won ? 'end_turn' : 'tool_use', won ? green : amber, { up: won ? ease(t, done, 0.35) : ease(t, c('raise'), 0.6), rays: won ? 1 : 0 });
+    robot(r.x, 960, 0.85, t, { ...r, carry });
+    sparks(420, 620, t, done, green, 34);
+  });
+});
+shot(c('now'), 'paid', (t, a) => {
+  const p = ease(t, a + 0.25, 0.8, E.inOut);
+  stage(() => {
+    ground();
+    person(300, 960, 1.25, t, { mood: p, phone: false });
+    robot(820, 960, 1.1, t, { dir: -1, arms: p });
+    coin(lerp(700, 530, p), 740 - Math.sin(p * Math.PI) * 300, 84, t, { spin: p < 1 ? 2 : 0 });
+    sparks(530, 740, t, a + 0.95, amber, 36);
+  });
+});
+
+// 4 · Three shortcuts, and what each one does to Ana's refund.
+shot(c('traps'), 'three doors', (t, a) => {
+  stage(() => {
+    ground();
+    'ABC'.split('').forEach((k, i) => {
+      const x = 200 + i * 340, on = ease(t, a + 0.35 + i * 0.4, 0.4);
+      solid(block(x - 125, 260, 250, 700, 24), red, x, 560, 420, { hi: 0.25 + 0.65 * on });
+      o.fillStyle = '#000'; o.font = font(190); o.textAlign = 'center'; o.textBaseline = 'middle'; o.fillText(k, x, 470);
+      solid(circle(x + 88, 660, 15), white, x + 88, 660, 16, { lo: 0.6 });
+    });
+    robot(540, 1010, 0.95, t, { dir: Math.sin(t * 2.5) > 0 ? 1 : -1 });
+  });
+});
+shot(c('t1'), 'A · the word done', t => {
+  const bad = ease(t, c('x1'), 0.5, E.inOut), r = walkTo(t, c('x1') - 0.1, 1.3, 620, 1280);
+  stage(() => {
+    ground();
+    if (bad) person(330, 960, 1.25, t, { mood: -1, phone: false, light: bad });
+    robot(r.x, 960, 1.15, t, r);
+    bubble(540, 230, ['done!'], 540, { k: pop(t, W('t1', 4)) * (1 - ease(t, c('x1'), 0.3)), size: 110 });
+    if (bad) for (let i = 0; i < 14; i++) { const q = i / 14 * 6.28 + t * 0.6; o.fillStyle = tone(amber, 0.8 * bad); o.beginPath(); o.arc(760 + Math.cos(q) * 110, 560 + Math.sin(q) * 110, 9, 0, 7); o.fill(); } // a coin that is not there
+    if (bad) line([[690, 630], [690 + 140 * ease(t, W('x1', 4), 0.25), 630 - 140 * ease(t, W('x1', 4), 0.25)]], 22, tone(red, t > W('x1', 4) ? 1 : 0));
+  });
+});
+shot(c('t2'), 'B · ten laps', t => {
+  const stop = W('t2', 3, true), lap = Math.min(10, 1 + Math.floor(prog(t, c('t2'), stop) * 9.99)), run = t < stop, net = ease(t, W('x2', 3), 0.4, E.back), cutAt = W('x2', 8), half = ease(t, cutAt, 0.7);
+  const turn = Math.min(t, stop) * 4, drop = ease(t, stop, 0.4) * 60;
+  stage(() => {
+    o.strokeStyle = tone(grey, 0.7); o.lineWidth = 22; o.beginPath(); o.arc(540, 560, 400, 0, 7); o.stroke();   // the wheel
+    for (let i = 0; i < 16; i++) { const a = turn + i / 16 * 6.28; line([[540 + Math.cos(a) * 365, 560 + Math.sin(a) * 365], [540 + Math.cos(a) * 395, 560 + Math.sin(a) * 395]], 16, tone(white, 0.8)); }
+    if (net > 0.02) for (let i = -6; i <= 6; i++) {                   // the safety net
+      const y = k => 880 - Math.abs(k) * 12 * net + (1 - net) * 200;
+      line([[540 + i * 48, y(i)], [540 + (i + 1.6) * 48, y(i) + 56]], 8, tone(cyan, 0.9)); line([[540 + i * 48, y(i)], [540 + (i - 1.6) * 48, y(i) + 56]], 8, tone(cyan, 0.9));
+    }
+    robot(half ? 400 : 540, 860 + drop * 0.2, 0.95, t, { walk: run ? 1 : 0, light: run ? 1 : 0.75 });
+    if (t > W('x2', 5)) coin(730, 600, 92, t, { spin: 0, half, light: ease(t, W('x2', 5), 0.3) });
+    over(() => label(`${lap}/10`, 540, 330, { size: 110, color: lap === 10 ? red : white }));
+  });
+});
+shot(c('t3'), 'C · more room', t => {
+  const grow = prog(t, c('t3') + 0.3, c('x3') + 1.9), pan = ease(t, W('x3', 6), 0.8, E.inOut);
+  stage(() => {
+    ground();
+    claude(250, 250, 130, t, { talk: 1 - pan });
+    const len = 130 + grow * 2300;                                 // a speech that folds and goes on and on
+    let left = len, y = 330;
+    for (let i = 0; left > 0 && i < 5; i++, y += 130) {
+      const w = Math.min(left, 520), dir = i % 2 ? -1 : 1, x0 = dir > 0 ? 420 : 940, x = dir > 0 ? x0 : x0 - w;
+      solid(block(x, y - 50, w, 96, 14), white, x + w / 2, y, 420, { hi: 0.95, lo: 0.5 });
+      for (let k = 0; k < 3; k++) line([[x + 24, y - 26 + k * 24], [x + Math.max(25, w - 24 - (k * 37 % 60)), y - 26 + k * 24]], 7, '#000');
+      left -= 520;
+    }
+    vault(1500, 960, 1.5, t, {});
+    const z = t > W('x3', 8) ? Math.floor((t - W('x3', 8)) * 2) % 3 + 1 : 0;
+    if (z) over(() => label('z'.repeat(z), 1700, 260, { size: 100, color: grey }));
+  }, camTo(CAM, { x: 1500, y: 600, z: 1.05 }, pan));
+});
+
+// 5 · It says it is done; the flag says it is not.
+shot(c('final'), 'the flag', t => {
+  const off = ease(t, c('dont'), 0.4), look = ease(t, c('last'), 0.6, E.inOut);
+  stage(() => {
+    ground();
+    claude(300, 560, 150, t, { talk: 1 - off, light: 1 - 0.55 * look });
+    bubble(330, 220, ['All done!'], 300, { k: pop(t, W('final', 5)) * (1 - 0.15 * off), light: 1 - 0.75 * off, size: 52 });
+    flag(640, 960, 600, t, 'tool_use', amber, { up: ease(t, c('final') + 0.2, 0.7), size: 54, rays: look });
+  }, camTo(CAM, { x: 800, y: 520, z: 1.5 }, look));
+  if (t > c('name')) { g.fillStyle = '#000'; g.fillRect(0, 1050, 1080, 215); }
+  dotText('stop_reason', 540, 1150, 920, t, c('name'), { color: cyan });
+});
+setEnding(c('final'), window.TIMING.lastWordEnd + 2.4 - c('final'), 0.6, 0.5);
+ready();
+</script>
