@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>5.4</title>
+<link rel="stylesheet" href="../lib/dots.css">
+<div id="set"></div>
+<canvas id="bg" width="1080" height="1920"></canvas>
+<div id="stage"></div>
+<div id="caps"></div><div id="flash"></div><div id="fade"></div>
+<script src="timing.js"></script>
+<script src="../studio/engine.js"></script>
+<script src="../lib/dots.js"></script>
+<script>
+// The context window: a frame that fills with grey output. fill: 0..1.
+function windowBox(x, y, w, h, fill, { color = white } = {}) {
+  o.strokeStyle = tone(color, 0.7); o.lineWidth = 10; o.beginPath(); o.roundRect(x - w / 2, y - h / 2, w, h, 24); o.stroke();
+  const n = Math.floor(fill * 24);
+  for (let i = 0; i < n; i++) { const r = Math.floor(i / 3), cI = i % 3; solid(block(x - w / 2 + 24 + cI * (w - 48) / 3, y + h / 2 - 60 - r * ((h - 40) / 8), (w - 48) / 3 - 14, (h - 40) / 8 - 14, 8), grey, x, y, w, { hi: 0.5, lo: 0.3 }); }
+}
+const notebook = (x, y, s, rows = 4, k = 1) => { if (k > 0.01) { solid(block(x - 120 * s * k, y - 150 * s * k, 240 * s * k, 300 * s * k, 16), amber, x, y, 200 * s, { hi: 0.8, lo: 0.5 }); sheet(x + 10 * s * k, y, 0.95 * s * k, rows); } };
+const CLASS = 'RefundProcessor';
+
+// 1 · Hours in, the class it found turns into "a generic service layer".
+shot(0, 'the generic layer', t => {
+  const fill = 0.3 + 0.7 * prog(t, c('hook'), c('now')), found = pop(t, c('found') + 0.4), gen = pop(t, c('generic'));
+  stage(() => {
+    ground();
+    windowBox(540, 420, 860, 560, fill);
+    slip(540, 640, CLASS, green, { size: 40, k: found, light: t > c('now') ? 0.35 : 1 });
+    robot(860, 960, 0.6, t, { dir: -1 });
+    person(180, 960, 0.5, t, { color: amber, phone: false });
+    bubble(540, 860, ['a generic', 'service layer'], 800, { k: gen, size: 32, color: grey });
+    if (t > c('typical')) ask(330, 760, 100, red, ease(t, c('typical'), 0.4));
+  });
+}, { hard: true });
+
+// 2 · The conversation is full; what it found first has blurred.
+shot(c('why'), 'full context', t => {
+  const fade = ease(t, c('fade'), 1.4);
+  stage(() => {
+    ground();
+    windowBox(540, 460, 860, 680, 1);
+    slip(540, 740, CLASS, green, { size: 40, light: 1 - 0.85 * fade });
+  });
+});
+
+// 3 · A scratchpad, /compact, a subagent that returns only the summary.
+shot(c('right'), 'the notebook', t => {
+  const comp = ease(t, c('compact') + 0.6, 0.8), sub = t > c('sub'), r = walkTo(t, c('sub') + 0.4, 1.2, 600, 940), back = ease(t, c('back') + 1.4, 1.0);
+  stage(() => {
+    ground();
+    windowBox(360, 420, 560, 560, 1 - comp);
+    fly(t, c('right') + 0.6, 0.9, [360, 600], [860, 320], (a, b) => slip(a, b, CLASS, green, { size: 26 }), { arc: 80 });
+    notebook(860, 320, 1, t > c('right') + 1.5 ? 5 : 3, pop(t, c('right') + 0.3));
+    if (comp > 0.01) slip(360, 140, '/compact', cyan, { size: 40, k: pop(t, c('compact')) });
+    if (sub) {
+      folder(960, 960, 0.6, { open: 1, full: 0.6 });
+      robot(lerp(r.x, 600, back), 960, 0.5, t, { color: cyan, walk: r.walk || (back > 0 && back < 1) ? 1 : 0, dir: back > 0 ? -1 : 1 });
+      if (t > c('back') && back < 0.2) sparks(940, 780, t, c('back'), amber);
+      if (back > 0.9) sheet(600, 700, 0.5, 3, { marks: { 0: green } });
+      slip(700, 600, 'trace the refunds', cyan, { size: 26, k: pop(t, c('trace')) * (1 - back) });
+    }
+  });
+});
+shot(c('phase'), 'phases and crashes', t => {
+  const crash = ease(t, c('crash'), 0.3), res = ease(t, c('resume'), 0.8);
+  stage(() => {
+    ground();
+    sheet(220, 360, 0.8, 4, { marks: { 0: green } });
+    [0, 1].forEach(i => { fly(t, c('phase') + 0.6 + i * 0.4, 0.8, [220, 360], [620 + i * 260, 640], (a, b) => sheet(a, b, 0.4, 3, { marks: { 0: green } }), { arc: 80, stay: true }); robot(620 + i * 260, 960, 0.5, t, { color: cyan, light: i === 1 ? 1 - 0.7 * crash * (1 - res) : 1 }); });
+    if (crash > 0.01) {
+      if (res < 0.5) sparks(880, 800, t, c('crash'), red);
+      slip(880, 300, 'state.json', amber, { size: 34, k: pop(t, c('crash') + 1.2) });
+      if (res > 0.01) dotted(880, 340, 880, 600, amber, t, 6, 28);
+    }
+  });
+});
+
+// 4 · The tip: generic answers late in a long session mean the context has degraded.
+tipShot(c('tip'), 'the tip', t => {
+  bubble(540, 470, ['typical patterns…'], 540, { k: pop(t, c('q')), size: 44, color: grey });
+  slip(540, 720, 'degraded context', red, { size: 50, k: pop(t, c('ans')) });
+});
+
+// 5 · The traps.
+shot(c('traps'), 'three doors', (t, a) => stage(() => doors(t, a, 'ABC')));
+shot(c('t1'), 'A · all in the main conversation', t => {
+  const fill = prog(t, c('t1'), c('x1') + 0.4), bad = pop(t, c('x1') + 0.6);
+  stage(() => {
+    ground();
+    windowBox(540, 420, 860, 560, fill);
+    bubble(540, 800, ['typical patterns'], 540, { k: bad, size: 40, color: grey });
+  });
+});
+shot(c('t2'), 'B · the next phase, blind', t => {
+  const bad = ease(t, c('x2'), 0.5), n = bad > 0.5 ? 2 : 1;
+  stage(() => {
+    ground();
+    robot(300, 960, 0.8, t, { color: cyan, eyes: 0.15 });
+    [0, 1, 2].forEach(i => folder(620 + i * 170, 560, 0.45, { open: bad, full: 0.5 }));
+    if (bad) over(() => label('×' + n, 900, 760, { size: 80, color: red, alpha: bad }));
+  });
+});
+shot(c('t3'), 'C · the conversation as the only record', t => {
+  const crash = ease(t, c('t3') + 1.2, 0.3), bad = ease(t, c('x3'), 0.6);
+  stage(() => {
+    ground();
+    windowBox(540, 420, 760, 520, 0.7 * (1 - bad));
+    if (crash > 0.01 && bad < 0.5) sparks(540, 420, t, c('t3') + 1.2, red);
+    robot(540, 960, 0.6, t, { light: 1 - 0.5 * crash });
+    if (bad) over(() => label('0', 540, 440, { size: 160, color: red, alpha: bad }));
+  });
+});
+
+// 6 · Write it down.
+shot(c('final'), 'write it down', t => {
+  stage(() => {
+    ground();
+    notebook(540, 440, 1.6, 6);
+    fly(t, c('final') + 0.4, 0.8, [200, 200], [540, 300], (a, b) => slip(a, b, CLASS, green, { size: 34 }), { arc: 60, stay: true });
+    pencil(760, 300, 0.8);
+  });
+  if (t > W('last', 0)) { g.fillStyle = '#000'; g.fillRect(0, 1050, 1080, 215); }
+  dotText('scratchpad', 540, 1150, 820, t, W('last', 0) + 0.3, { color: amber });
+});
+tip(c('hint'), c('right') - 0.1);
+tip(c('tip'), c('traps') - 0.1);
+trap(c('t1'), c('x1') - 0.22, c('t2') - 0.1);
+trap(c('t2'), c('x2') - 0.22, c('t3') - 0.1);
+trap(c('t3'), c('x3') - 0.22, c('final') - 0.1);
+setEnding(c('final'), window.TIMING.lastWordEnd + 2.4 - c('final'), 0.6, 0.5);
+ready();
+</script>

@@ -1,0 +1,16 @@
+{
+  "title": "3.5 · Show it",
+  "style": "dots",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "timing": {
+    "lead": 0.3,
+    "gap_sentence": 0.22,
+    "gap_paragraph": 0.45,
+    "gap_section": 0.7
+  },
+  "say": {
+    "Claude": "Claude"
+  }
+}

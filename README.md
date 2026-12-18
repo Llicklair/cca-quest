@@ -128,20 +128,21 @@ npm run web         # probar en el navegador (sin avisos ni vibración)
 
 ## Vídeos
 
-Cada clip es una página que se pinta fotograma a fotograma y siempre sale igual. Está en `videos/<ts>/`: el guion
-([script.md](videos/1.1/script.md), con marcas `{#así}` en las palabras donde pasa algo) y la animación
-([video.html](videos/1.1/video.html)), con las piezas de [videos/lib/dots.js](videos/lib/dots.js). El formato del
+Cada clip es una página que se pinta fotograma a fotograma y siempre sale igual. Está en `videos/<ts>-<idioma>/`, una carpeta por idioma: el guion
+([script.md](videos/1.1-en/script.md), con marcas `{#así}` en las palabras donde pasa algo) y la animación
+([video.html](videos/1.1-en/video.html)), con las piezas de [videos/lib/dots.js](videos/lib/dots.js). El formato del
 guion, los tiempos y el motor son de Insane Marketing Studio (`videos/studio`, licencia MIT).
 
 ```bash
 npm install --no-save playwright-core   # además, ffmpeg y Google Chrome
 pip install kokoro==0.9.4 soundfile        # la voz; Python 3.10-3.12, la primera vez baja el modelo
-python videos/voice.py 1.1                 # la narración y el tiempo de cada palabra
-node videos/render.mjs 1.1 stills 1,5,20   # imágenes sueltas en videos/1.1/out
-node videos/render.mjs 1.1                 # public/videos/<ts>-<idioma>.mp4, y su línea de src/videos.ts
+python videos/voice.py 1.1-en              # la narración y el tiempo de cada palabra
+node videos/render.mjs 1.1-en stills 1,5,20  # imágenes sueltas en videos/1.1-en/out
+node videos/render.mjs 1.1-en              # public/videos/1.1-en.mp4, y su línea de src/videos.ts
 ```
 
-Para añadir uno: su carpeta, renderizarlo y su entrada en [src/videos.ts](src/videos.ts). La voz y los subtítulos,
+Para añadir uno: su carpeta, renderizarlo y su entrada en [src/videos.ts](src/videos.ts). Una lección puede tener
+un clip en cada idioma: la app pone el del idioma elegido y, si no lo hay, el otro. La voz y los subtítulos,
 que van en la imagen, son en inglés o, con `"lang": "es"` en su `project.json`, en español. La voz es de
 [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M): Bella (`af_bella`) en inglés y una mezcla de Alex y Nicola
 (`em_alex,im_nicola`) en español. Es gratis, se genera en el propio ordenador y su licencia (Apache 2.0) permite

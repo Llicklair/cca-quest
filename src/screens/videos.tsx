@@ -12,7 +12,7 @@ import { STR } from '../i18n.ts';
 import { LESSONS } from '../lessons.ts';
 import { Bar, BounceIn, Btn, Panel, Pop, Rich, Txt, Typer } from '../term.tsx';
 import { c, domainColor, themed } from '../theme.ts';
-import { CLIPS, clipUrl, nextClip, type Clip } from '../videos.ts';
+import { clipsIn, clipUrl, nextClip, type Clip } from '../videos.ts';
 import { Deck } from './cards.tsx';
 
 // En desarrollo la web se sirve desde la raíz, pero EXPO_BASE_URL trae igualmente la ruta de Pages.
@@ -40,6 +40,7 @@ export function Videos({
   const T = STR[L];
   const today = dayKey(new Date());
   const seen = p.videos ?? {};
+  const CLIPS = clipsIn(L); // uno por lección, en tu idioma si lo hay
 
   // `n` cambia la key: el mismo clip u otro mazo empiezan de cero.
   const open = (next: { kind: 'clip'; clip: Clip } | { kind: 'deck'; cards: Flashcard[] }) => {

@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>3.2</title>
+<link rel="stylesheet" href="../lib/dots.css">
+<div id="set"></div>
+<canvas id="bg" width="1080" height="1920"></canvas>
+<div id="stage"></div>
+<div id="caps"></div><div id="flash"></div><div id="fade"></div>
+<script src="timing.js"></script>
+<script src="../studio/engine.js"></script>
+<script src="../lib/dots.js"></script>
+<script>
+// The conversation: a column of messages in a frame. pile: 0..1 how buried it is.
+function chat(x, y, w, h, t, { pile = 0, light = 1 } = {}) {
+  o.strokeStyle = tone(white, 0.6 * light); o.lineWidth = 10; o.beginPath(); o.roundRect(x - w / 2, y, w, h, 22); o.stroke();
+  for (let i = 0; i < 4; i++) { const me = i % 2; solid(block(x - w / 2 + 30 + me * w * 0.3, y + 40 + i * 110, w * 0.6, 70, 16), me ? green : grey, x, y + 60 + i * 110, 120, { hi: 0.8 * light * (1 - 0.7 * pile) }); }
+  const R = rng(5);
+  for (let i = 0; i < Math.floor(pile * 26); i++) sheet(x - w / 2 + 60 + R() * (w - 120), y + h - 60 - (i / 26) * (h + 80) + R() * 40, 0.55, 4, { light: 0.9 });
+}
+// The room next door, where a forked skill works.
+const roomNext = (x, y, w, h, k = 1) => { o.strokeStyle = tone(cyan, 0.85 * k); o.lineWidth = 14; o.beginPath(); o.roundRect(x - w / 2, y, w, h, 24); o.stroke(); };
+
+// 1 · Thirty pages in the middle of the conversation, and a file gone.
+shot(0, 'the flood', t => {
+  const run = pop(t, c('run')), pile = prog(t, c('flood') + 0.2, c('lost')), oops = ease(t, c('oops'), 0.4);
+  stage(() => {
+    ground();
+    chat(560, 100, 640, 760, t, { pile });
+    robot(130, 960, 0.85, t, { arms: run > 0.01 && pile < 0.1 ? 1 : 0, eyes: t > c('lost') ? 0.4 : 1 });
+    slip(560, 60, '/review', amber, { size: 48, k: run });
+    if (t > c('lost')) [0, 1].forEach(i => ask(380 + i * 340, 300 + i * 120, 140, red, ease(t, c('lost') + i * 0.2, 0.3)));
+    if (oops > 0.01) { sheet(960, 900 - oops * 120, 0.8, 4, { light: 1 - oops }); line([[880, 760], [1040, 960]], 22, red); line([[1040, 760], [880, 960]], 22, red); }
+  });
+}, { hard: true });
+
+// 2 · Always, or sometimes.
+shot(c('why'), 'always or sometimes', t => {
+  const b = ease(t, c('ondemand'), 0.4), call = Math.floor((t - c('ondemand')) * 0.9) % 3 === 1;
+  stage(() => {
+    ground();
+    book(280, 820, 140, 360, green, 1); slip(280, 880, 'CLAUDE.md', green, { size: 40 });
+    for (let i = 0; i < 4; i++) robot(130 + i * 100, 1010, 0.32, t, { arms: 0.3 });
+    over(() => label('always', 280, 300, { size: 54, color: green }));
+    if (b > 0.01) {
+      sheet(800, 620, 1.4 * b, 3, { light: call ? 1 : 0.3, marks: { 0: amber } }); slip(800, 880, 'SKILL.md', amber, { size: 40, k: b, light: call ? 1 : 0.5 });
+      over(() => label('sometimes', 800, 300, { size: 54, color: amber, alpha: b }));
+      if (call) { robot(800, 1010, 0.32, t, { arms: 1 }); ring(800, 620, 200, amber, 0.6); }
+    }
+  });
+});
+
+// 3 · The skill: a room next door, the tools it may use, and the question it asks.
+shot(c('right'), 'the skill', t => {
+  const f = ease(t, c('fork'), 0.5), work = prog(t, c('fork') + 0.6, c('sum')), back = ease(t, c('sum') + 0.2, 0.9, E.inOut);
+  const al = ease(t, c('allowed'), 0.4), ha = pop(t, c('hintarg') + 0.3);
+  stage(() => {
+    ground();
+    if (al < 0.5) {
+      chat(270, 120, 420, 640, t, { light: 1 });
+      slip(270, 70, '.claude/skills/', amber, { size: 38, k: pop(t, W('right', 7)) });
+      if (f > 0.01) {
+        roomNext(800, 140, 440 * f, 640, f);
+        robot(800, 750, 0.62, t, { color: cyan, arms: work > 0 && work < 1 ? Math.abs(Math.sin(t * 9)) : 0 });
+        for (let i = 0; i < Math.floor(work * 14) * (1 - back); i++) sheet(660 + (i % 4) * 90, 690 - (i >> 2) * 70, 0.45, 4);
+        slip(800, 100, 'context: fork', cyan, { size: 38, k: f });
+        fly(t, c('sum') + 0.2, 0.9, [800, 400], [300, 540], (a, b2) => sheet(a, b2, 0.7, 3, { marks: { 0: green } }), { arc: 160, stay: true });
+      }
+    } else {
+      robot(540, 960, 1, t, { color: cyan, arms: 0.4 });
+      lens(250, 330, 1.2 * al); pencil(450, 330, 1.1 * al);
+      hammer(700, 330, 1.2 * al, 0.3, 0.4); if (al > 0.9) nope(700, 320, 1.6);
+      sheet(900, 330, 0.9 * al, 4, { light: 0.4 }); if (al > 0.9) nope(900, 330, 1.3);
+      slip(540, 120, 'allowed-tools', green, { size: 44, k: al });
+      bubble(430, 560, ['Which module?'], 500, { k: ha, size: 46, color: amber });
+      slip(780, 640, 'argument-hint', amber, { size: 36, k: ha });
+    }
+  });
+});
+
+// 4 · The tip: the team's folder or yours.
+tipShot(c('tip'), 'the tip', t => {
+  const a = pop(t, c('team')), b = pop(t, c('me')), dim = 1 - 0.5 * clamp(b);
+  if (a > 0.01) { folder(280, 720, 1 * a, { open: 1, light: dim }); [cyan, amber, pink].forEach((color, i) => robot(160 + i * 120, 1010, 0.4 * a, t, { color, light: dim })); }
+  slip(280, 470, '.claude/', green, { size: 46, k: pop(t, W('team', 8)), light: dim });
+  if (b > 0.01) { folder(800, 720, 1 * b, { open: 1 }); robot(800, 1010, 0.5 * b, t, { arms: 0.5 }); }
+  slip(800, 470, '~/.claude/', pink, { size: 46, k: pop(t, W('me', 4)) });
+});
+
+// 5 · The traps.
+shot(c('traps'), 'three doors', (t, a) => stage(() => doors(t, a, 'ABC')));
+shot(c('t1'), 'A · in your pocket', t => {
+  const bad = ease(t, c('x1'), 0.4);
+  stage(() => {
+    ground();
+    person(250, 960, 1.15, t, { color: amber, phone: false, mood: 0.6 });
+    solid(block(200, 760, 100, 80, 14), pink, 250, 800, 70); slip(250, 700, '/review', amber, { size: 36 });
+    [cyan, green, white].forEach((color, i) => { robot(620 + i * 160, 960, 0.6, t, { color, dir: -1 }); if (bad) ask(620 + i * 160, 560, 90, red, ease(t, c('x1') + i * 0.2, 0.3)); });
+    slip(250, 120, '~/.claude/commands/', pink, { size: 40 });
+  });
+});
+shot(c('t2'), 'B · changing it for everyone', t => {
+  const bad = ease(t, c('x2'), 0.4), mine = pop(t, W('x2', 6));
+  stage(() => {
+    ground();
+    sheet(540, 400, 1.5, 4, { marks: { 1: bad ? red : amber } });
+    pencil(700, 340 + Math.sin(t * 12) * 20 * (1 - bad), 1.1);
+    [cyan, green, white, amber].forEach((color, i) => robot(160 + i * 250, 1000, 0.5, t, { color, eyes: 1 - 0.7 * bad }));
+    if (bad) [0, 1, 2, 3].forEach(i => nope(160 + i * 250, 640, 0.8 * bad));
+    if (mine > 0.01) { sheet(880, 300, 0.8 * mine, 4, { marks: { 1: pink } }); slip(880, 470, 'my-review', pink, { size: 34, k: mine }); }
+  });
+});
+shot(c('t3'), 'C · in CLAUDE.md', t => {
+  const n = Math.floor(prog(t, c('t3'), c('final')) * 8), bad = ease(t, c('x3'), 0.4);
+  stage(() => {
+    ground();
+    book(540, 760, 170 + 20 * bad, 420, green);
+    slip(540, 820, 'CLAUDE.md', green, { size: 40 });
+    for (let i = 0; i < n; i++) { const x = 140 + i * 115; robot(x, 1010, 0.3, t, { light: 0.8 }); sheet(x, 870, 0.35, 3, { marks: { 0: amber } }); }
+    if (bad) slip(540, 200, '+30 pages, always', red, { size: 44, k: bad });
+  });
+});
+
+// 6 · Another room.
+shot(c('final'), 'the room next door', t => {
+  const p = ease(t, c('last'), 0.6);
+  stage(() => {
+    ground();
+    chat(300, 140, 400, 600, t, { pile: 0 });
+    roomNext(800, 160, 400, 600, p);
+    if (p > 0.01) { robot(800, 740, 0.55, t, { color: cyan, arms: Math.abs(Math.sin(t * 8)) }); for (let i = 0; i < 6; i++) sheet(680 + (i % 3) * 120, 640 - (i / 3 | 0) * 80, 0.45, 4); }
+  });
+  if (t > W('last', 3)) { g.fillStyle = '#000'; g.fillRect(0, 1050, 1080, 215); }
+  dotText('context: fork', 540, 1150, 940, t, W('last', 3), { color: cyan });
+});
+tip(c('hint'), c('right') - 0.1);
+tip(c('tip'), c('traps') - 0.1);
+trap(c('t1'), c('x1') - 0.22, c('t2') - 0.1);
+trap(c('t2'), c('x2') - 0.22, c('t3') - 0.1);
+trap(c('t3'), c('x3') - 0.22, c('final') - 0.1);
+setEnding(c('final'), window.TIMING.lastWordEnd + 2.4 - c('final'), 0.6, 0.5);
+ready();
+</script>

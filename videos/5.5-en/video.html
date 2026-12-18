@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>5.5</title>
+<link rel="stylesheet" href="../lib/dots.css">
+<div id="set"></div>
+<canvas id="bg" width="1080" height="1920"></canvas>
+<div id="stage"></div>
+<div id="caps"></div><div id="flash"></div><div id="fade"></div>
+<script src="timing.js"></script>
+<script src="../studio/engine.js"></script>
+<script src="../lib/dots.js"></script>
+<script>
+// A bar of the chart: value 0..100, grown by k.
+function bar(x, base, w, value, color, k, name) {
+  const h = 6 * value * k;
+  if (h > 1) solid(block(x - w / 2, base - h, w, h, 12), color, x, base - h / 2, h, { hi: 0.9, lo: 0.4 });
+  if (k > 0.3) { over(() => label(Math.round(value * Math.min(1, k)) + ' %', x, base - h - 40, { size: 46, color })); if (name) slip(x, base + 50, name, grey, { size: 30 }); }
+}
+const reviewer = (x, s, t, o2 = {}) => person(x, 960, s, t, { color: amber, phone: false, ...o2 });
+
+// 1 · 97% right; the team wants to drop human review.
+shot(0, 'ninety-seven', t => {
+  const team = ease(t, c('team'), 0.6);
+  stage(() => {
+    ground();
+    [0, 1, 2].forEach(i => fly(t, c('hook') + i * 0.4, 0.8, [120, 200], [540, 620], (a, b) => sheet(a, b, 0.6, 4), { arc: 80 }));
+    robot(540, 960, 0.7, t);
+    if (t > c('score')) over(() => label('97 %', 540, 340, { size: 180, color: green, alpha: ease(t, c('score'), 0.4) }));
+    reviewer(160, 0.5, t, { light: 1 - 0.6 * team });
+    if (team > 0.01) { person(930, 960, 0.5, t, { color: pink }); bubble(860, 560, ['Drop the', 'review!'], 920, { k: pop(t, c('team') + 0.5), size: 34 }); }
+  });
+}, { hard: true });
+
+// 2 · That's an average: by document type, credit notes reach only 71% on the total.
+shot(c('why'), 'by parts', t => {
+  const split = ease(t, c('split') + 0.6, 0.8);
+  stage(() => {
+    ground();
+    if (split < 0.5) over(() => label('97 %', 540, 420, { size: 160, color: green, alpha: 1 - split * 2 }));
+    slip(540, 130, 'average', grey, { size: 40, k: 1 - split });
+    bar(340, 840, 200, 99, green, pop(t, c('ok')), 'normal');
+    bar(740, 840, 200, 71, red, ease(t, c('bad') + 1.2, 1.0), 'credit notes');
+    if (t > c('bad') + 2.4) slip(740, 160, 'total amount', red, { size: 34 });
+  });
+});
+
+// 3 · Keep review there; calibrate field confidence; route doubtful ones to people; keep sampling.
+shot(c('right'), 'where to look', t => {
+  const cal = ease(t, c('cal') + 0.6, 0.8);
+  stage(() => {
+    ground();
+    bar(200, 840, 150, 71, red, 1, null);
+    reviewer(370, 0.35, t);
+    tick(200, 280, 0.6, green, pop(t, c('right') + 1));
+    if (t > c('conf')) {
+      sheet(600, 440, 1.6, 6);
+      [['0.95', green], ['0.42', amber], ['0.88', green]].forEach(([v, col], i) => slip(840, 340 + i * 110, v, col, { size: 34, k: pop(t, c('conf') + 0.6 + i * 0.3) }));
+    }
+    if (cal > 0.01) { [0, 1, 2].forEach(i => { sheet(900 + i * 50, 760, 0.4, 3, { color: green }); }); slip(950, 640, 'reviewed', green, { size: 28, k: cal }); dotted(950, 700, 860, 480, green, t, 5, 26); }
+  });
+});
+shot(c('low'), 'doubtful to people, sampling the rest', t => {
+  const s = ease(t, c('sample') + 0.8, 1.2);
+  stage(() => {
+    ground();
+    reviewer(900, 0.55, t, { mood: 0.4 });
+    fly(t, c('low') + 0.4, 0.9, [240, 260], [820, 560], (a, b) => sheet(a, b, 0.5, 3, { color: amber }), { arc: 80, stay: true });
+    slip(240, 160, '0.42', amber, { size: 34, k: pop(t, c('low')) });
+    if (t > c('sample')) {
+      const R = rng(7);
+      for (let i = 0; i < 18; i++) { const x = 120 + (i % 6) * 100, y = 560 + (i / 6 | 0) * 120, pick = R() < 0.18; sheet(x, y, 0.35, 3, { color: pick && s > 0.3 ? cyan : green, light: pick ? 1 : 0.6 }); if (pick && s > 0.3) ring(x, y, 54, cyan, s); }
+      slip(400, 400, 'random sample', cyan, { size: 34, k: pop(t, c('sample') + 0.6) });
+    }
+  });
+});
+
+// 4 · The tip: a high global accuracy can hide a weak type or field.
+tipShot(c('tip'), 'the tip', t => {
+  if (t > c('q')) over(() => label('97 %', 540, 500, { size: 140, color: green, alpha: ease(t, c('q'), 0.4) }));
+  const a = pop(t, c('ans') + 0.8);
+  if (a > 0.01) { slip(380, 720, 'a type', red, { size: 40, k: a }); slip(700, 720, 'a field', red, { size: 40, k: pop(t, c('ans') + 1.4) }); }
+});
+
+// 5 · The traps.
+shot(c('traps'), 'three doors', (t, a) => stage(() => doors(t, a, 'ABC')));
+shot(c('t1'), 'A · automating on the average', t => {
+  const bad = ease(t, c('x1'), 0.6);
+  stage(() => {
+    ground();
+    over(() => label('97 %', 380, 360, { size: 160, color: green, alpha: 1 - 0.7 * bad }));
+    reviewer(200, 0.5, t, { light: 0.35 });
+    if (bad) { bar(850, 840, 160, 71, red, bad, null); }
+  });
+});
+shot(c('t2'), 'B · raw confidence', t => {
+  const bad = ease(t, c('x2'), 0.4);
+  stage(() => {
+    ground();
+    sheet(400, 460, 1.6, 6, { marks: { 2: bad ? red : white } });
+    slip(800, 400, 'confidence 0.95', green, { size: 40 });
+    if (bad) { nope(400, 460, 1.6 * bad); slip(800, 600, 'calibrate', amber, { size: 40, k: pop(t, W('x2', 1)) }); }
+  });
+});
+shot(c('t3'), 'C · no more sampling', t => {
+  const bad = ease(t, c('x3'), 0.5);
+  stage(() => {
+    ground();
+    for (let i = 0; i < 18; i++) sheet(150 + (i % 6) * 156, 300 + (i / 6 | 0) * 200, 0.45, 3, { color: green });
+    reviewer(980, 0.35, t, { light: 0.3 });
+    if (bad) { bug(460, 500, 0.7, t); bug(780, 700, 0.6, t); }
+  });
+});
+
+// 6 · Don't trust the average; look at each part.
+shot(c('final'), 'each part', t => {
+  stage(() => {
+    ground();
+    bar(240, 840, 150, 99, green, 1, null);
+    bar(540, 840, 150, 96, green, 1, null);
+    bar(840, 840, 150, 71, red, ease(t, c('last'), 0.8), null);
+  });
+  if (t > W('last', 0)) { g.fillStyle = '#000'; g.fillRect(0, 1050, 1080, 215); }
+  dotText('by type and field', 540, 1150, 900, t, W('last', 0) + 0.3, { color: amber });
+});
+tip(c('hint'), c('right') - 0.1);
+tip(c('tip'), c('traps') - 0.1);
+trap(c('t1'), c('x1') - 0.22, c('t2') - 0.1);
+trap(c('t2'), c('x2') - 0.22, c('t3') - 0.1);
+trap(c('t3'), c('x3') - 0.22, c('final') - 0.1);
+setEnding(c('final'), window.TIMING.lastWordEnd + 2.4 - c('final'), 0.6, 0.5);
+ready();
+</script>

@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>4.4</title>
+<link rel="stylesheet" href="../lib/dots.css">
+<div id="set"></div>
+<canvas id="bg" width="1080" height="1920"></canvas>
+<div id="stage"></div>
+<div id="caps"></div><div id="flash"></div><div id="fade"></div>
+<script src="timing.js"></script>
+<script src="../studio/engine.js"></script>
+<script src="../lib/dots.js"></script>
+<script>
+// The invoice: three lines and a total. fixed: the misread line is right now.
+function invoice(x, y, s, { fixed = 0, light = 1 } = {}) {
+  sheet(x, y, s, 5, { light, marks: { 1: fixed > 0.5 ? green : amber } });
+}
+const counter = (n, x, y) => n > 0 && over(() => label('×' + n, x, y, { size: 80, color: red }));
+// A circular "try again" arrow.
+function again(x, y, r, t, k = 1, color = amber) {
+  if (k < 0.01) return;
+  const a = t * 4; o.strokeStyle = tone(color, k); o.lineWidth = 16; o.beginPath(); o.arc(x, y, r, a, a + 4.6); o.stroke();
+  const ex = x + Math.cos(a + 4.6) * r, ey = y + Math.sin(a + 4.6) * r;
+  solid(circle(ex, ey, 18), color, ex, ey, 20, { hi: k });
+}
+
+// 1 · The lines add up to 940; the total says 1000; retry, retry.
+shot(0, 'does not add up', t => {
+  const n = (t > c('retry') ? 1 : 0) + (t > c('same') ? 1 : 0) + (t > c('again') ? 1 : 0);
+  stage(() => {
+    ground();
+    invoice(300, 470, 1.9);
+    slip(780, 300, 'Σ lines 940', amber, { size: 40, k: pop(t, c('lines') + 0.4) });
+    slip(780, 420, 'total 1000', white, { size: 40, k: pop(t, c('total')) });
+    if (t > c('fail')) { slip(780, 560, 'doesn\'t add up', red, { size: 44, k: pop(t, c('fail')) }); }
+    if (n) { again(780, 760, 70, t, 1); counter(n, 950, 780); }
+  });
+}, { hard: true });
+
+// 2 · Blind: every retry arrives just like the first.
+shot(c('why'), 'blind', t => {
+  stage(() => {
+    ground();
+    [0, 1, 2].forEach(i => fly(t, c('why') + i * 0.6, 0.8, [140, 300], [540, 640], (a, b) => invoice(a, b, 0.6), { arc: 120 }));
+    robot(540, 960, 1, t, { eyes: 0.1 });
+    if (t > c('blind')) ask(540, 380, 140, red, ease(t, c('blind'), 0.4));
+  });
+});
+
+// 3 · Send the invoice, the output and the exact error; it finds the misread line.
+shot(c('right'), 'with the error', t => {
+  const fix = ease(t, c('fix') + 0.8, 0.5);
+  stage(() => {
+    ground();
+    fly(t, c('right') + 0.6, 0.8, [140, 200], [330, 460], (a, b) => invoice(a, b, 1.2, { fixed: fix }), { arc: 80, stay: true });
+    fly(t, W('right', 6), 0.8, [140, 200], [620, 300], (a, b) => sheet(a, b, 0.7, 4, { color: amber }), { arc: 80, stay: true });
+    fly(t, c('err'), 0.8, [140, 200], [760, 520], (a, b) => slip(a, b, '940 ≠ 1000', red, { size: 44 }), { arc: 80, stay: true });
+    robot(860, 960, 0.75, t, { dir: -1, eyes: 1 });
+    if (fix > 0.01) { ring(330, 400, 120, green, fix); slip(760, 640, '1000 = 1000', green, { size: 44, k: fix }); }
+  });
+});
+shot(c('next'), 'not in the source', t => {
+  const stop = ease(t, c('stop'), 0.4), flag2 = pop(t, c('flag'));
+  stage(() => {
+    ground();
+    invoice(280, 430, 1.3);
+    o.strokeStyle = tone(grey, 0.6); o.lineWidth = 8; o.setLineDash([18, 16]); o.beginPath(); o.roundRect(620, 200, 300, 380, 20); o.stroke(); o.setLineDash([]);
+    sheet(770, 390, 1.1, 5, { color: grey, light: 0.35 });
+    slip(770, 640, 'contract', grey, { size: 36 });
+    again(280, 780, 60, t, 1 - stop);
+    if (stop > 0.01) nope(280, 780, 1.2 * stop);
+    if (flag2 > 0.01) { slip(560, 830, 'conflict', red, { size: 44, k: flag2 }); person(950, 960, 0.45, t, { color: amber, phone: false }); }
+  });
+});
+
+// 4 · The tip: calculated next to stated, compared in your code.
+tipShot(c('tip'), 'the tip', t => {
+  slip(300, 520, 'computed 940', amber, { size: 44, k: pop(t, c('both')) });
+  slip(780, 520, 'stated 1000', white, { size: 44, k: pop(t, W('both', 7)) });
+  if (t > c('cmp')) over(() => label('≠', 540, 530, { size: 110, color: red, alpha: ease(t, c('cmp'), 0.4) }));
+});
+
+// 5 · The traps.
+shot(c('traps'), 'three doors', (t, a) => stage(() => doors(t, a, 'ABC')));
+shot(c('t1'), 'A · the same prompt', t => {
+  const n = 1 + Math.floor(prog(t, c('t1'), c('x1') + 1) * 2.99);
+  stage(() => {
+    ground();
+    invoice(250, 450, 1.2);
+    robot(700, 960, 1, t, { eyes: 0.1 });
+    again(700, 360, 70, t);
+    counter(n, 900, 380);
+    if (t > c('x1')) ask(520, 300, 120, red);
+  });
+});
+shot(c('t2'), 'B · retrying what is not there', t => {
+  const bad = ease(t, c('x2'), 0.4);
+  stage(() => {
+    ground();
+    o.strokeStyle = tone(grey, 0.6); o.lineWidth = 8; o.setLineDash([18, 16]); o.beginPath(); o.roundRect(380, 200, 320, 400, 20); o.stroke(); o.setLineDash([]);
+    again(540, 400, 80, t, 1 - bad);
+    counter(1 + Math.floor(prog(t, c('t2'), c('x2')) * 4), 820, 420);
+    if (bad) { nope(540, 400, 1.6 * bad); person(860, 960, 0.5, t, { color: amber, phone: false }); slip(540, 760, 'to review', amber, { size: 44, k: pop(t, W('x2', 5)) }); }
+  });
+});
+shot(c('t3'), 'C · trusting the total', t => {
+  const bad = ease(t, c('x3'), 0.4);
+  stage(() => {
+    ground();
+    slip(540, 220, 'schema ✓', green, { size: 50, light: 1 - 0.5 * bad });
+    invoice(540, 520, 1.5);
+    slip(300, 820, 'computed 940', amber, { size: 40, k: bad });
+    slip(780, 820, 'stated 1000', white, { size: 40, k: bad });
+  });
+});
+
+// 6 · Tell it what failed.
+shot(c('final'), 'the error', t => {
+  stage(() => {
+    ground();
+    invoice(300, 460, 1.5, { fixed: ease(t, c('last') + 0.5, 0.5) });
+    slip(760, 400, '940 ≠ 1000', red, { size: 48, k: pop(t, c('final') + 0.5) });
+    robot(760, 960, 0.8, t, { dir: -1 });
+  });
+  if (t > W('last', 0)) { g.fillStyle = '#000'; g.fillRect(0, 1050, 1080, 215); }
+  dotText('940 ≠ 1000', 540, 1150, 820, t, W('last', 0) + 0.3, { color: red });
+});
+tip(c('hint'), c('right') - 0.1);
+tip(c('tip'), c('traps') - 0.1);
+trap(c('t1'), c('x1') - 0.22, c('t2') - 0.1);
+trap(c('t2'), c('x2') - 0.22, c('t3') - 0.1);
+trap(c('t3'), c('x3') - 0.22, c('final') - 0.1);
+setEnding(c('final'), window.TIMING.lastWordEnd + 2.4 - c('final'), 0.6, 0.5);
+ready();
+</script>
