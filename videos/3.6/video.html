@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>3.6</title>
+<link rel="stylesheet" href="../lib/dots.css">
+<div id="set"></div>
+<canvas id="bg" width="1080" height="1920"></canvas>
+<div id="stage"></div>
+<div id="caps"></div><div id="flash"></div><div id="fade"></div>
+<script src="timing.js"></script>
+<script src="../studio/engine.js"></script>
+<script src="../lib/dots.js"></script>
+<script>
+// A CI machine: a rack with blinking lights. junk: what it loaded on its own.
+function rack(x, y, s, t, { junk = 0, k = 1 } = {}) {
+  solid(block(x - 110 * s, y - 380 * s, 220 * s, 380 * s, 14 * s), grey, x - 30, y - 260 * s, 300 * s, { hi: 0.6 * k, lo: 0.4 });
+  for (let i = 0; i < 5; i++) { solid(block(x - 90 * s, y - 360 * s + i * 72 * s, 180 * s, 50 * s, 8 * s), '#1F2A25', x, y - 340 * s, 80 * s, { hi: 1, lo: 1 }); o.fillStyle = tone((i + Math.floor(t * 3)) % 3 ? green : amber, k); o.beginPath(); o.arc(x + 60 * s, y - 335 * s + i * 72 * s, 9 * s, 0, 7); o.fill(); }
+  for (let i = 0; i < junk; i++) sheet(x - 80 * s + (i % 3) * 80 * s, y - 420 * s - (i / 3 | 0) * 50 * s, 0.28 * s, 2, { color: [pink, amber, cyan][i % 3] });
+}
+// The pull request: a page whose lines get comments.
+function pr(x, y, s, marks = {}) { sheet(x, y, s, 6, { marks }); }
+
+// 1 · Waiting all night.
+shot(0, 'waiting', t => {
+  const asked = pop(t, c('ask')), morning = ease(t, c('morning'), 0.8);
+  stage(() => {
+    ground();
+    if (morning < 1) moon(900, 120, 60, 1 - morning);
+    if (morning > 0.01) sun(900, 120, 60, t, morning);
+    rack(220, 960, 1.4, t);
+    robot(620, 960, 1, t, { dir: -1, eyes: t > c('morning') ? 0.5 : 1 });
+    bubble(640, 330, ['¿Continúo?', '(s/n)'], 640, { k: asked, size: 50 });
+    if (t > c('wait')) over(() => label('_', 640 + 0, 530, { size: 70, color: Math.floor(t * 2) % 2 ? white : '#000' }));
+    if (t > c('nobody')) { o.strokeStyle = tone(grey, 0.5); o.lineWidth = 8; o.beginPath(); o.roundRect(830, 600, 180, 360, 12); o.stroke(); }
+    if (t > c('morning')) zzz(700, 460, t, morning);
+  });
+}, { hard: true });
+
+// 2 · Nobody will answer; with -p it does the job and goes.
+shot(c('why'), 'with -p', t => {
+  const p = t > c('p'), r = walkTo(t, W('p', 9), 1.2, 620, 1300);
+  stage(() => {
+    ground();
+    rack(220, 960, 1.4, t);
+    slip(620, 110, 'claude -p', green, { size: 60, k: pop(t, W('p', 2)) });
+    if (!p) { robot(620, 960, 1, t, { dir: -1 }); bubble(640, 330, ['¿Continúo?'], 640, { size: 50 }); return; }
+    fly(t, W('p', 4), 0.8, [540, 500], [540, 500], (a, b) => sheet(a, b, 1.1, Math.floor(prog(t, W('p', 4), W('p', 8)) * 5.9)), { arc: 0, stay: true });
+    robot(r.x, 960, 1, t, { ...r, dir: 1, arms: r.walk ? 0 : 0.6 });
+  });
+});
+
+// 3 · --bare: every machine the same; append the rules; JSON with a schema; a fresh reviewer with the old findings.
+shot(c('bare'), 'every machine the same', t => {
+  const clean = ease(t, c('same'), 0.6), rules = pop(t, c('rules') + 0.4);
+  stage(() => {
+    ground();
+    [0, 1, 2].forEach(i => rack(220 + i * 320, 960, 1, t, { junk: Math.round([5, 2, 4][i] * (1 - clean)) }));
+    slip(540, 110, '--bare', cyan, { size: 60, k: pop(t, W('bare', 3)) });
+    if (rules > 0.01) [0, 1, 2].forEach(i => { sheet(220 + i * 320, 420, 0.5 * rules, 4, { marks: { 0: amber } }); });
+    slip(540, 240, '--append-system-prompt-file', amber, { size: 34, k: rules });
+  });
+});
+shot(c('json'), 'findings in place', t => {
+  const fly0 = c('cards') + 0.3;
+  stage(() => {
+    ground();
+    slip(260, 120, '--output-format json', green, { size: 36, k: pop(t, c('json')) });
+    slip(260, 200, '--json-schema', green, { size: 36, k: pop(t, W('json', 8)) });
+    [['línea 12', red], ['línea 40', amber], ['línea 77', red]].forEach(([n, color], i) => fly(t, fly0 + i * 0.4, 0.7, [260, 360 + i * 120], [640, 330 + i * 200], (a, b) => slip(a, b, n, color, { size: 34 }), { arc: 60, stay: true }));
+    pr(820, 560, 2.2, t > fly0 + 1.3 ? { 1: red, 3: amber, 5: red } : {});
+    if (t < fly0) [0, 1, 2].forEach(i => slip(260, 360 + i * 120, ['línea 12', 'línea 40', 'línea 77'][i], [red, amber, red][i], { size: 34, k: pop(t, c('json') + 1 + i * 0.3) }));
+  });
+});
+shot(c('fresh'), 'a fresh reviewer', t => {
+  const prev = ease(t, c('prev'), 0.5);
+  stage(() => {
+    ground();
+    robot(200, 960, 0.85, t, { light: 0.4, eyes: 0.3 });
+    slip(200, 470, 'autor', grey, { size: 40 });
+    robot(620, 960, 1, t, { color: cyan, arms: 0.5 });
+    lens(760, 420, 1);
+    if (prev > 0.01) { sheet(900, 560, 0.9 * prev, 4, { color: grey }); [0, 1, 2].forEach(i => tick(860, 470 + i * 40, 0.35, green, prev)); slip(900, 760, 'ya vistos', grey, { size: 34, k: prev }); }
+  });
+});
+
+// 4 · The tip: -p and --bare are different things.
+tipShot(c('tip'), 'the tip', t => {
+  const a = pop(t, c('pflag')), b = pop(t, c('bflag')), both = ease(t, c('both'), 0.5);
+  slip(lerp(290, 400, both), 520, '-p', green, { size: 80, k: a });
+  slip(lerp(800, 680, both), 520, '--bare', cyan, { size: 64, k: b });
+  if (a > 0.01) { robot(290, 1000, 0.55, t, { walk: both ? 0 : 1, dir: 1 }); }
+  if (b > 0.01) [0, 1].forEach(i => rack(720 + i * 160, 1000, 0.6, t));
+  if (both > 0.01) over(() => label('+', 540, 540, { size: 90, color: white, alpha: both }));
+});
+
+// 5 · The traps.
+shot(c('traps'), 'three doors', (t, a) => stage(() => doors(t, a, 'ABC')));
+shot(c('t1'), 'A · an invented flag', t => {
+  const bad = ease(t, c('x1'), 0.4), real = pop(t, W('x1', 6));
+  stage(() => {
+    ground();
+    rack(220, 960, 1.4, t);
+    slip(680, 300, '--batch', bad ? red : amber, { size: 60, light: real > 0.01 ? 0.4 : 1 });
+    slip(680, 450, 'CLAUDE_HEADLESS=1', bad ? red : amber, { size: 44, light: real > 0.01 ? 0.4 : 1 });
+    if (bad) { nope(680, 300, 1.2); nope(680, 450, 1.2); }
+    slip(680, 650, 'claude -p', green, { size: 60, k: real });
+  });
+});
+shot(c('t2'), 'B · replacing the prompt', t => {
+  const bad = ease(t, c('x2'), 0.5);
+  stage(() => {
+    ground();
+    sheet(380, 520, lerp(1.8, 1.8, 0), 6, { light: 1 - bad, marks: { 1: green, 3: green } });
+    slip(380, 830, 'por defecto', grey, { size: 40, light: 1 - 0.7 * bad });
+    fly(t, c('t2') + 0.5, 0.9, [900, 200], [380, 520], (a, b) => sheet(a, b, 0.9, 3, { marks: { 0: amber } }), { arc: 100, stay: true });
+    slip(760, 130, '--system-prompt', red, { size: 44 });
+    if (bad) nope(380, 520, 2);
+  });
+});
+shot(c('t3'), 'C · without the old findings', t => {
+  const n = Math.floor(prog(t, c('t3') + 0.3, c('x3') + 1) * 3) + 1;
+  stage(() => {
+    ground();
+    pr(540, 520, 2.4, { 1: red });
+    for (let i = 0; i < n; i++) slip(760, 260 + i * 110, 'línea 12', red, { size: 36, k: pop(t, c('t3') + 0.3 + i * 0.6) });
+    if (n > 1) over(() => label('×' + n, 900, 720, { size: 90, color: red }));
+  });
+});
+
+// 6 · Nobody to wait for.
+shot(c('final'), 'no waiting', t => {
+  const p = ease(t, c('last'), 0.5), r = walkTo(t, c('last') + 0.6, 1.4, 620, 1300);
+  stage(() => {
+    ground(); moon(900, 120, 60);
+    rack(220, 960, 1.4, t);
+    if (p > 0.01) sheet(540, 450, 1.1 * p, 5, { marks: { 1: red } });
+    robot(r.x, 960, 1, t, { ...r, dir: 1 });
+  });
+  if (t > W('last', 0)) { g.fillStyle = '#000'; g.fillRect(0, 1050, 1080, 215); }
+  dotText('claude -p', 540, 1150, 820, t, W('last', 0) + 0.3, { color: green });
+});
+tip(c('hint'), c('bare') - 0.1);
+tip(c('tip'), c('traps') - 0.1);
+trap(c('t1'), c('x1') - 0.22, c('t2') - 0.1);
+trap(c('t2'), c('x2') - 0.22, c('t3') - 0.1);
+trap(c('t3'), c('x3') - 0.22, c('final') - 0.1);
+setEnding(c('final'), window.TIMING.lastWordEnd + 2.4 - c('final'), 0.6, 0.5);
+ready();
+</script>

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>3.3</title>
+<link rel="stylesheet" href="../lib/dots.css">
+<div id="set"></div>
+<canvas id="bg" width="1080" height="1920"></canvas>
+<div id="stage"></div>
+<div id="caps"></div><div id="flash"></div><div id="fade"></div>
+<script src="timing.js"></script>
+<script src="../studio/engine.js"></script>
+<script src="../lib/dots.js"></script>
+<script>
+// The repo from above: twelve folders, each with a component and its test.
+const FOLD = Array.from({ length: 12 }, (_, i) => [150 + (i % 4) * 260, 190 + (i / 4 | 0) * 300]);
+const TESTS = new Set([0, 2, 3, 5, 6, 9, 11]);
+function repo(t, { signs = 0, stale = 0, lit = () => 0, dim = 1 } = {}) {
+  FOLD.forEach(([x, y], i) => {
+    folder(x, y + 70, 0.74, { open: 1, light: dim });
+    sheet(x - 42, y + 40, 0.34, 3, { light: dim });
+    if (TESTS.has(i)) { const k = lit(i); sheet(x + 42, y + 46, 0.34, 3, { color: k > 0.5 ? amber : white, light: dim }); if (k > 0.01) ring(x + 42, y + 46, 66, amber, k, 10); }
+    if (signs > i / 12) sign(x, y - 80, [stale ? ['tests:', 'jest', 'vitest', 'mocha'][(i * 7) % 4] : 'tests:'], { s: 0.6, color: stale && i % 3 ? red : amber });
+  });
+}
+// The rule: one sheet with its paths pattern.
+const rule = (x, y, s, k = 1) => { sheet(x, y, s, 4, { marks: { 0: amber }, light: k }); };
+
+// 1 · A sign in every folder.
+shot(0, 'twenty signs', t => {
+  const signs = prog(t, c('sign'), c('stale') - 0.2), stale = t > c('stale');
+  stage(() => repo(t, { signs: t > c('sign') ? signs : 0, stale, lit: i => (t > c('every') ? ease(t, c('every') + i * 0.08, 0.3) : 0) }));
+}, { hard: true });
+
+// 2 · Tied to a folder.
+shot(c('why'), 'tied to a folder', t => {
+  const s = ease(t, c('spread'), 0.5);
+  stage(() => {
+    repo(t, { dim: 0.6, lit: i => (s && (i !== 5) ? 1 : 0) });
+    const [x, y] = FOLD[5];
+    ring(x, y + 30, 150, green, 1, 14);
+    slip(x, y - 70, 'CLAUDE.md', green, { size: 34 });
+    if (s) FOLD.forEach(([a, b], i) => { if (TESTS.has(i) && i !== 5) ask(a + 40, b - 20, 60, red, s); });
+  });
+});
+
+// 3 · One rule, loaded by the path.
+shot(c('right'), 'one rule', t => {
+  const p = pop(t, W('paths', 6)), go = t > c('walk');
+  stage(() => {
+    if (!go) { rule(540, 460, 2.6); slip(540, 200, '.claude/rules/testing.md', amber, { size: 40, k: pop(t, c('right')) }); slip(540, 760, 'paths: **/*.test.tsx', green, { size: 46, k: p }); return; }
+    // Claude walks through the repo; the rule comes when a test is open.
+    const stops = [[1, c('walk')], [6, c('open')], [9, c('load') + 0.9], [3, c('cheap') + 0.6]];
+    let at = stops[0][0], from = stops[0][0], k = 1;
+    for (let i = 0; i < stops.length; i++) if (t > stops[i][1]) { from = i ? stops[i - 1][0] : stops[0][0]; at = stops[i][0]; k = ease(t, stops[i][1], 0.6, E.inOut); }
+    const onTest = TESTS.has(at) && k >= 1;
+    repo(t, { dim: 0.75, lit: i => (i === at && onTest ? 1 : 0) });
+    const [x0, y0] = FOLD[from], [x1, y1] = FOLD[at];
+    robot(lerp(x0, x1, k), lerp(y0, y1, k) + 200, 0.45, t, { walk: k < 1 ? 1 : 0, arms: onTest ? 0.8 : 0 });
+    if (onTest && t > c('load') - 0.2) { rule(x1 + 140, y1 - 40, 0.55); slip(x1 + 140, y1 + 70, 'testing.md', amber, { size: 26 }); }
+    if (!onTest && k >= 1) over(() => label('—', x1, y1 - 60, { size: 50, color: grey }));
+  });
+});
+
+// 4 · The tip.
+tipShot(c('tip'), 'the tip', t => {
+  const a = pop(t, c('type')), b = pop(t, c('ans'));
+  if (a > 0.01) [0, 1, 2, 3].forEach(i => { folder(200 + i * 230, 900, 0.55 * a, { open: 1 }); sheet(200 + i * 230 + 30, 870, 0.25 * a, 3, { color: amber }); });
+  if (b > 0.01) { rule(540, 520, 1.3 * b); slip(540, 700, 'paths', green, { size: 56, k: b }); [0, 1, 2, 3].forEach(i => dotted(540, 720, 230 + i * 230, 840, tone(green, b), t)); }
+});
+
+// 5 · The traps.
+shot(c('traps'), 'three doors', (t, a) => stage(() => doors(t, a, 'ABC')));
+shot(c('t1'), 'A · twenty copies', t => {
+  const bad = ease(t, c('x1'), 0.4);
+  stage(() => {
+    FOLD.forEach(([x, y], i) => { folder(x, y + 70, 0.74, { open: 1 }); const k = ease(t, c('t1') + i * 0.1, 0.3, E.back); if (k > 0.01) { sheet(x, y - 20, 0.55 * k, 3, { marks: { 0: bad && i % 3 ? red : green } }); } });
+    if (bad) over(() => label('×20', 540, 1000, { size: 110, color: red, alpha: bad }));
+  });
+});
+shot(c('t2'), 'B · one big file', t => {
+  const bad = ease(t, c('x2'), 0.4), pick = Math.floor(t * 3) % 4;
+  stage(() => {
+    ground();
+    solid(block(300, 90, 480, 760, 18), white, 500, 300, 600, { lo: 0.75 });
+    ['## api', '## tests', '## infra', '## ui'].forEach((h, i) => { over(() => label(h, 400, 170 + i * 180, { size: 38, color: '#000', align: 'left' })); for (let r = 0; r < 2; r++) line([[340, 200 + i * 180 + r * 40], [720 - r * 80, 200 + i * 180 + r * 40]], 10, '#000'); if (bad && i === pick) ring(540, 200 + i * 180, 120, red, 0.8); });
+    robot(140, 960, 0.8, t, { dir: 1 });
+    if (bad) ask(140, 500, 120, red, bad);
+  });
+});
+shot(c('t3'), 'C · a skill you must call', t => {
+  const bad = ease(t, c('x3'), 0.4);
+  stage(() => {
+    ground();
+    sheet(780, 420, 1.4, 4, { marks: { 0: amber }, light: 1 - 0.5 * bad });
+    slip(780, 680, '/test-rules', amber, { size: 44, light: 1 - 0.5 * bad });
+    robot(300, 960, 1, t, { arms: 0.3 });
+    sheet(300, 360, 0.6, 3, { color: amber });
+    if (bad) { zzz(780, 220, t, bad); ask(300, 230, 120, red, bad); }
+  });
+});
+
+// 6 · A rule that follows the file.
+shot(c('final'), 'the rule', t => {
+  const p = ease(t, c('last'), 0.6);
+  stage(() => repo(t, { signs: 1 - p, dim: 0.8, lit: i => (p > 0.3 ? ease(t, c('last') + 0.3 + i * 0.1, 0.3) : 0) }));
+  if (t > W('last', 3)) { g.fillStyle = '#000'; g.fillRect(0, 1050, 1080, 215); }
+  dotText('**/*.test.tsx', 540, 1150, 940, t, W('last', 3), { color: amber });
+});
+tip(c('hint'), c('right') - 0.1);
+tip(c('tip'), c('traps') - 0.1);
+trap(c('t1'), c('x1') - 0.22, c('t2') - 0.1);
+trap(c('t2'), c('x2') - 0.22, c('t3') - 0.1);
+trap(c('t3'), c('x3') - 0.22, c('final') - 0.1);
+setEnding(c('final'), window.TIMING.lastWordEnd + 2.4 - c('final'), 0.6, 0.5);
+ready();
+</script>

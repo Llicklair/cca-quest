@@ -17,6 +17,12 @@ export const CLIPS: Clip[] = [
   { ts: '2.3', lang: 'es', secs: 82, v: 'ebe532b1' },
   { ts: '2.4', lang: 'es', secs: 82, v: '2ecab48d' },
   { ts: '2.5', lang: 'es', secs: 77, v: 'f44a472c' },
+  { ts: '3.1', lang: 'es', secs: 77, v: 'dc4004f1' },
+  { ts: '3.2', lang: 'es', secs: 75, v: 'e2063883' },
+  { ts: '3.3', lang: 'es', secs: 74, v: 'e0fca691' },
+  { ts: '3.4', lang: 'es', secs: 75, v: '2f7d8a8c' },
+  { ts: '3.5', lang: 'es', secs: 71, v: 'a3251b0c' },
+  { ts: '3.6', lang: 'es', secs: 77, v: '807b31a4' },
 ];
 
 const SITE = 'https://llicklair.github.io/cca-quest';

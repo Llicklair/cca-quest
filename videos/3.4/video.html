@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>3.4</title>
+<link rel="stylesheet" href="../lib/dots.css">
+<div id="set"></div>
+<canvas id="bg" width="1080" height="1920"></canvas>
+<div id="stage"></div>
+<div id="caps"></div><div id="flash"></div><div id="fade"></div>
+<script src="timing.js"></script>
+<script src="../studio/engine.js"></script>
+<script src="../lib/dots.js"></script>
+<script>
+// Underground: earth below the ground line, with pipes nobody has seen.
+const SOIL = '#7A4A26';
+function earth(k = 1) { solid(block(0, 600, 1080, 520, 0), SOIL, 540, 800, 700, { hi: 0.45 * k, lo: 0.3 }); }
+const pipe = (y, k = 1, color = red) => { line([[0, y], [1080, y]], 40, tone(color, 0.7 * k)); for (let x = 60; x < 1080; x += 240) line([[x, y - 28], [x, y + 28]], 14, tone(color, k)); };
+function shovel(x, y, s, rot = 0) { o.save(); o.translate(x, y); o.rotate(rot); line([[0, -140 * s], [0, 60 * s]], 16 * s, '#B5713A'); solid(block(-40 * s, 50 * s, 80 * s, 90 * s, 18 * s), grey, 0, 90 * s, 70 * s); o.restore(); }
+// Digging a tunnel down to depth d (0..1).
+const tunnel = (x, d) => { if (d > 0.01) solid(block(x - 70, 600, 140, d * 480, 30), '#000', x, 600, 100, { hi: 1, lo: 1 }); };
+const map2 = (x, y, s, pick = -1, k = 1) => {
+  solid(block(x - 200 * s, y - 150 * s, 400 * s, 300 * s, 14), white, x, y, 300 * s, { hi: k, lo: 0.8 });
+  [[amber, -1], [cyan, 1]].forEach(([color, d], i) => { for (let q = 0; q <= 1; q += 0.1) { o.fillStyle = tone(color, pick < 0 || pick === i ? 1 : 0.3); o.beginPath(); o.arc(x + (-150 + q * 300) * s, y + (d * Math.sin(q * Math.PI) * 90) * s, 10 * s, 0, 7); o.fill(); } });
+};
+
+// 1 · Digging without looking; a pipe; back; again.
+shot(0, 'the tunnel', t => {
+  const d1 = prog(t, c('dig') + 0.3, c('pipe') + 0.3) * 0.6, back = ease(t, c('back'), 0.6), d2 = prog(t, c('again') + 0.2, c('again') + 1.6) * 0.6;
+  const d = t > c('again') ? d2 : d1 * (1 - back);
+  stage(() => {
+    earth();
+    pipe(870, t > c('pipe') ? 1 : 0.35);
+    if (t > c('again')) pipe(780, ease(t, c('again') + 1.3, 0.3));
+    tunnel(520, d);
+    ground(600);
+    robot(520, 600 + d * 420, 0.6, t, { arms: d > 0 && d < 0.6 ? Math.abs(Math.sin(t * 8)) : 0 });
+    shovel(600, 520 + d * 420, 1, Math.sin(t * 8) * 0.4);
+    if (t > c('pipe') && t < c('back')) { ring(520, 870, 120, red, 1); sparks(520, 860, t, c('pipe'), red); }
+    over(() => label('45 ficheros', 540, 160, { size: 60, color: amber, alpha: pop(t, W('hook', 7)) }));
+    if (t > c('back')) [0, 1].forEach(i => ask(330 + i * 380, 300, 120, red, ease(t, c('back') + i * 0.3, 0.3)));
+  });
+}, { hard: true });
+
+// 2 · Look at the size of the hole.
+shot(c('why'), 'the size', t => {
+  const m = ease(t, c('size'), 0.6), f = ease(t, c('first'), 0.4);
+  stage(() => {
+    earth(0.8);
+    for (let i = 0; i < 9; i++) sheet(150 + (i % 5) * 190 + (i > 4 ? 95 : 0), 720 + (i > 4 ? 200 : 0), 0.45 * m, 3, { light: 0.8 });
+    ground(600);
+    robot(540, 600, 0.75, t, { eyes: 1, arms: f });
+    if (f > 0.01) { lens(700, 380, 1.3 * f); beam(700, 420, Math.PI / 2, 520, 0.7, cyan, 0.4 * f); }
+  });
+});
+
+// 3 · Plan mode: the scout goes down, comes back with a map; two roads, pick, dig.
+shot(c('right'), 'the scout', t => {
+  const down = ease(t, c('scout') + 0.2, 0.8, E.inOut), up = ease(t, c('map'), 0.8, E.inOut), mess = c('mess') < t && t < c('map');
+  const pick = t > c('pick') + 0.4 ? 1 : -1, dig = prog(t, c('dig2') + 0.3, c('dig2') + 2.2);
+  stage(() => {
+    earth();
+    pipe(800, ease(t, c('mess'), 0.6));
+    ground(600);
+    slip(540, 90, 'plan mode', cyan, { size: 56, k: pop(t, W('right', 3)) * (dig > 0 ? 0 : 1) });
+    robot(200, 600, 0.75, t, { arms: dig > 0 ? Math.abs(Math.sin(t * 8)) : 0.2 });
+    if (dig > 0) { tunnel(200 + dig * 600, 0.45); slip(540, 90, 'ejecución directa', green, { size: 48 }); }
+    const sy = 600 + lerp(0, 300, down) - lerp(0, 300, up), sx = mess ? 540 + Math.sin(t * 4) * 280 : 540;
+    if (t > c('scout')) robot(sx, sy, 0.45, t, { color: cyan, walk: mess ? 1 : 0, light: 0.8 });
+    if (mess) for (let i = 0; i < 8; i++) { const q = (t * 2 + i / 8) % 1; o.fillStyle = tone(SOIL, 1 - q); o.beginPath(); o.arc(sx + Math.cos(i * 0.8) * q * 160, 840 - q * 100, 12, 0, 7); o.fill(); }
+    if (up >= 1 && dig <= 0) map2(700, 360, 1.15, pick);
+  });
+});
+shot(c('small'), 'just a nail', t => {
+  const hit = ease(t, c('hit'), 0.25, E.in);
+  stage(() => {
+    ground();
+    sheet(720, 620, 1.7, 5, { marks: { 2: red } });
+    line([[850, 555], [850 + 0, 600 - 40 * hit]], 14, grey); solid(circle(850, 552 + 40 * hit, 20), white, 850, 550, 22);
+    hammer(lerp(960, 900, hit), lerp(380, 500, hit), 1.1, lerp(-0.6, 0.6, hit));
+    robot(250, 960, 1, t, { arms: hit });
+    if (t > c('hit') + 0.6) tick(720, 300, 1.4 * pop(t, c('hit') + 0.6), green);
+  });
+});
+
+// 4 · The tip.
+tipShot(c('tip'), 'the tip', t => {
+  const a = pop(t, c('big')), b = pop(t, c('clear')), dim = 1 - 0.5 * clamp(b);
+  if (a > 0.01) { map2(290, 720, 0.85 * a, -1, dim); slip(290, 500, 'plan mode', cyan, { size: 44, k: a, light: dim }); }
+  if (b > 0.01) { hammer(800, 740, 1 * b, 0.3); slip(800, 500, 'directo', green, { size: 44, k: b }); }
+});
+
+// 5 · The traps.
+shot(c('traps'), 'three doors', (t, a) => stage(() => doors(t, a, 'ABC')));
+shot(c('t1'), 'A · dig first', t => {
+  const d = prog(t, c('t1') + 0.2, c('x1')) * 0.7, bad = ease(t, c('x1'), 0.4);
+  stage(() => {
+    earth(); pipe(800, bad > 0 ? 1 : 0.4); pipe(700, bad > 0 ? 1 : 0.4); tunnel(540, d); ground(600);
+    robot(540, 600 + d * 400, 0.55, t, { arms: Math.abs(Math.sin(t * 8)) * (1 - bad) });
+    over(() => label('45 ficheros', 540, 160, { size: 60, color: amber }));
+    if (bad) ring(540, 750, 160, red, bad);
+  });
+});
+shot(c('t2'), 'B · a plan for a nail', t => {
+  const bad = ease(t, c('x2'), 0.4), n = Math.floor(prog(t, c('t2'), c('x2') + 1) * 5);
+  stage(() => {
+    ground();
+    line([[540, 900], [540, 960]], 14, grey); solid(circle(540, 898, 20), white, 540, 898, 22);
+    for (let i = 0; i < n; i++) map2(420 + (i % 3) * 270, 220 + (i / 3 | 0) * 300, 0.55, -1, 1 - 0.4 * bad);
+    robot(170, 960, 0.8, t, { eyes: 1 - 0.6 * bad });
+    zzz(260, 560, t, bad);
+  });
+});
+shot(c('t3'), 'C · exploring in your own chat', t => {
+  const full = prog(t, c('t3'), c('x3') + 0.6), sc = pop(t, W('x3', 6));
+  stage(() => {
+    ground();
+    o.strokeStyle = tone(white, 0.6); o.lineWidth = 10; o.beginPath(); o.roundRect(260, 100, 560, 760, 22); o.stroke();
+    for (let i = 0; i < Math.floor(full * 9); i++) sheet(340 + (i % 4) * 130, 780 - (i >> 2) * 210, 0.55, 4, { light: 0.85 });
+    if (full >= 1) ring(540, 480, 330, red, 0.8);
+    if (sc > 0.01) robot(940, 960, 0.6 * sc, t, { color: cyan, arms: 1 });
+  });
+});
+
+// 6 · The map.
+shot(c('final'), 'look first', t => {
+  const p = ease(t, c('last'), 0.6);
+  stage(() => { earth(); ground(600); robot(260, 600, 0.75, t, { arms: p }); shovel(360, 520, 1, -0.3); if (p > 0.01) map2(700, 330, 1.1 * p, 1); });
+  if (t > W('last', 3)) { g.fillStyle = '#000'; g.fillRect(0, 1050, 1080, 215); }
+  dotText('plan mode', 540, 1150, 820, t, W('last', 3), { color: cyan });
+});
+tip(c('hint'), c('right') - 0.1);
+tip(c('tip'), c('traps') - 0.1);
+trap(c('t1'), c('x1') - 0.22, c('t2') - 0.1);
+trap(c('t2'), c('x2') - 0.22, c('t3') - 0.1);
+trap(c('t3'), c('x3') - 0.22, c('final') - 0.1);
+setEnding(c('final'), window.TIMING.lastWordEnd + 2.4 - c('final'), 0.6, 0.5);
+ready();
+</script>
