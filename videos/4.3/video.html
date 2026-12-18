@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>4.3</title>
+<link rel="stylesheet" href="../lib/dots.css">
+<div id="set"></div>
+<canvas id="bg" width="1080" height="1920"></canvas>
+<div id="stage"></div>
+<div id="caps"></div><div id="flash"></div><div id="fade"></div>
+<script src="timing.js"></script>
+<script src="../studio/engine.js"></script>
+<script src="../lib/dots.js"></script>
+<script>
+// The form: a tool with a JSON schema. rows: [name, value, color, required]; value null leaves the box empty.
+function form(x, y, s, rows, { k = 1, light = 1 } = {}) {
+  if (k < 0.01) return;
+  const w = 520 * s * k, h = (90 + rows.length * 110) * s * k;
+  solid(block(x - w / 2, y - h / 2, w, h, 24 * s), white, x - 40, y - 60, w, { hi: 0.85 * light, lo: 0.7 });
+  rows.forEach(([name, value, color = green, req = false], i) => {
+    const ry = y - h / 2 + (80 + i * 110) * s * k;
+    o.fillStyle = '#1A1F1C'; o.beginPath(); o.roundRect(x - w / 2 + 30 * s, ry - 4 * s, w - 60 * s, 64 * s * k, 10); o.fill();
+    over(() => {
+      label(name + (req ? ' *' : ''), x - w / 2 + 40 * s, ry - 28 * s * k, { size: 32 * s * k, color: req ? '#C42B38' : '#1A1A1A', align: 'left' });
+      if (value != null) label(value, x - w / 2 + 52 * s, ry + 30 * s * k, { size: 34 * s * k, color, align: 'left' });
+    });
+  });
+}
+const invoice = (x, y, s, o2 = {}) => sheet(x, y, s, 5, o2);
+
+// 1 · JSON as text: works, until a comma goes missing.
+shot(0, 'the comma', t => {
+  const broken = t > c('comma'), crash = ease(t, c('crash'), 0.3);
+  stage(() => {
+    ground();
+    invoice(200, 420, 1.3);
+    line([[330, 420], [430, 420]], 14, tone(grey, 0.8));
+    slip(730, 330, broken ? '{"total": 1000' : '{"total": 1000,', broken ? red : green, { size: 40, k: pop(t, c('hook') + 0.8) });
+    slip(730, 440, '"fecha": "3/7"}', broken ? red : green, { size: 40, k: pop(t, c('hook') + 1.1) });
+    if (t > c('works') && !broken) tick(980, 330, 0.7, green, pop(t, c('works')));
+    if (broken) ring(900, 330, 60, red, pop(t, c('comma') + 0.3));
+    robot(540, 960, 0.75, t, { light: 1 - 0.5 * crash, eyes: 1 - crash });
+    if (crash > 0) { sparks(540, 700, t, c('crash'), red); nope(540, 640, 1.4 * crash); }
+  });
+}, { hard: true });
+
+// 2 · A form instead: a tool with a schema, read from tool_use.
+shot(c('why'), 'a form', t => {
+  const f = pop(t, c('form')), fill = t > c('block') + 0.6;
+  stage(() => {
+    ground();
+    if (f < 0.01) { [0, 1, 2].forEach(i => slip(300 + i * 240, 400 + (i % 2) * 120, ['{total…', '"fecha', '…}}'][i], grey, { size: 40, rot: (i - 1) * 0.2 })); return; }
+    form(540, 480, 1.2, [['total', fill ? '1000' : null], ['fecha', fill ? '03/07/2024' : null], ['cliente', fill ? 'Acme' : null]], { k: f });
+    slip(540, 120, 'tool_use', cyan, { size: 50, k: pop(t, c('block') + 1.6) });
+    if (t > c('nocomma')) tick(900, 820, 0.9, green, pop(t, c('nocomma')));
+    robot(150, 960, 0.6, t, { arms: fill ? 0 : 0.6 });
+  });
+});
+
+// 3 · A required field gets invented; make it optional; "other" + detail.
+shot(c('right'), 'room for what is missing', t => {
+  const fake = t > c('fake') && t < c('null'), nul = t > c('null'), other = pop(t, c('other'));
+  stage(() => {
+    ground();
+    fly(t, c('right'), 0.8, [120, 200], [150, 420], (a, b) => sheet(a, b, 0.9, 4, { color: amber }), { arc: 60, stay: true });
+    form(610, 420, 1.05, [['cliente', 'Acme'], ['vencimiento', nul ? 'null' : fake ? '01/01/2025' : null, nul ? grey : red, !nul && t > c('req')], ...(other > 0.01 ? [['tipo', 'otro · alquiler', amber]] : [])]);
+    if (fake) ask(960, 300, 100, red);
+  });
+});
+
+// 4 · The tip: auto may answer in text; any must use a tool.
+tipShot(c('tip'), 'the tip', t => {
+  slip(300, 430, 'auto', grey, { size: 56, k: pop(t, c('auto')) });
+  bubble(300, 620, ['texto…'], 300, { k: pop(t, c('auto') + 0.8), size: 40 });
+  slip(780, 430, 'any', green, { size: 56, k: pop(t, c('any')) });
+  if (t > c('any') + 0.5) form(780, 700, 0.55, [['total', '1000'], ['fecha', null]], { k: pop(t, c('any') + 0.5) });
+  if (t > c('mix')) [0, 1].forEach(i => { sheet(620 + i * 320, 960, 0.45, 4, { color: i ? amber : white }); ask(780, 950, 70, amber); });
+});
+
+// 5 · The traps.
+shot(c('traps'), 'three doors', (t, a) => stage(() => doors(t, a, 'ABC')));
+shot(c('t1'), 'A · everything required', t => {
+  const bad = t > c('x1');
+  stage(() => {
+    ground();
+    form(540, 460, 1.15, [['cliente', 'Acme', green, true], ['vencimiento', bad ? '01/01/2025' : null, red, true], ['pedido', bad ? 'P-0000' : null, red, true]]);
+    if (bad) ask(940, 400, 110, red, ease(t, c('x1'), 0.4));
+  });
+});
+shot(c('t2'), 'B · auto, and hope', t => {
+  const bad = pop(t, c('x2'));
+  stage(() => {
+    ground();
+    slip(540, 160, 'tool_choice: auto', amber, { size: 44 });
+    form(540, 520, 0.9, [['total', null], ['fecha', null]], { light: 1 - 0.6 * bad });
+    bubble(540, 400, ['Pues la factura', 'suma unos mil…'], 540, { k: bad, size: 40 });
+  });
+});
+shot(c('t3'), 'C · valid is not right', t => {
+  const bad = ease(t, c('x3'), 0.4);
+  stage(() => {
+    ground();
+    form(540, 440, 1.1, [['líneas', '400 + 540'], ['total', '1000', bad ? red : green]]);
+    if (!bad) tick(900, 140, 0.9, green, pop(t, c('t3') + 0.6));
+    slip(540, 800, '940 ≠ 1000', red, { size: 56, k: pop(t, W('x3', 5)) });
+  });
+});
+
+// 6 · A form, with room for what is not there.
+shot(c('final'), 'the form', t => {
+  stage(() => {
+    ground();
+    form(540, 470, 1.15, [['total', '1000'], ['fecha', '03/07/2024'], ['vencimiento', t > c('last') + 0.4 ? 'null' : null, grey]]);
+  });
+  if (t > W('last', 0)) { g.fillStyle = '#000'; g.fillRect(0, 1050, 1080, 215); }
+  dotText('tool_use', 540, 1150, 820, t, W('last', 0) + 0.3, { color: cyan });
+});
+tip(c('hint'), c('right') - 0.1);
+tip(c('tip'), c('traps') - 0.1);
+trap(c('t1'), c('x1') - 0.22, c('t2') - 0.1);
+trap(c('t2'), c('x2') - 0.22, c('t3') - 0.1);
+trap(c('t3'), c('x3') - 0.22, c('final') - 0.1);
+setEnding(c('final'), window.TIMING.lastWordEnd + 2.4 - c('final'), 0.6, 0.5);
+ready();
+</script>

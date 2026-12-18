@@ -70,8 +70,8 @@ Con pinta de terminal (JetBrains Mono, verde fósforo sobre negro) y cinco pesta
   se recorre paso a paso o una comparación de dos enfoques con pestañas ("míralo"), y un ejercicio de
   clasificar casos, de fácil a difícil, con corrección al momento ("pruébalo"). Los términos del glosario
   se pueden tocar dentro de la lección para ver su definición.
-- **`videos`**: clips verticales de alrededor de un minuto, uno por lección (de momento, los del dominio 1, en
-  inglés, y los del 2 y el 3, en español). Cada uno cuenta una historia dibujada, con narrador y subtítulos: qué falla, por
+- **`videos`**: clips verticales de alrededor de un minuto, uno por lección (los del dominio 1, en
+  inglés, y los del 2 al 5, en español). Cada uno cuenta una historia dibujada, con narrador y subtítulos: qué falla, por
   qué y cómo se hace bien, con sus pistas para el examen y sus trampas, que saltan en pantalla. Al acabar, las
   fichas de esa lección preguntan lo mismo sin el vídeo delante. Las lecciones sin clip abren directamente sus fichas, y
   desde aquí se repasa también el mazo entero: 146 fichas para girar y puntuarse uno mismo, con repetición
