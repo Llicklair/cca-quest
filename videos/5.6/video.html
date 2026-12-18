@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>5.6</title>
+<link rel="stylesheet" href="../lib/dots.css">
+<div id="set"></div>
+<canvas id="bg" width="1080" height="1920"></canvas>
+<div id="stage"></div>
+<div id="caps"></div><div id="flash"></div><div id="fade"></div>
+<script src="timing.js"></script>
+<script src="../studio/engine.js"></script>
+<script src="../lib/dots.js"></script>
+<script>
+// A claim card: the figure, its source tag and, optionally, its date.
+function claim(x, y, s, value, src, color, { date, k = 1, tag = 1 } = {}) {
+  if (k < 0.01) return;
+  sheet(x, y, 0.8 * s * k, 4, { marks: { 1: color } });
+  slip(x, y - 150 * s, value, color, { size: 46 * s, k });
+  if (tag > 0.01) slip(x, y + 140 * s, src, grey, { size: 28 * s, k: k * tag });
+  if (date) slip(x, y + 210 * s, date, white, { size: 30 * s, k });
+}
+// A small table: rows of [year, value].
+function table(x, y, rows, k = 1) {
+  if (k < 0.01) return;
+  rows.forEach(([a, b, col], i) => {
+    solid(block(x - 260, y + i * 90, 250, 80, 10), '#1F2A25', x - 130, y + i * 90 + 40, 200, { hi: 1, lo: 1 });
+    solid(block(x + 10, y + i * 90, 250, 80, 10), '#1F2A25', x + 130, y + i * 90 + 40, 200, { hi: 1, lo: 1 });
+    over(() => { label(a, x - 135, y + i * 90 + 42, { size: 40, color: i ? col : grey, alpha: k }); label(b, x + 135, y + i * 90 + 42, { size: 40, color: i ? col : grey, alpha: k }); });
+  });
+}
+
+// 1 · Two reliable studies, 12% and 18%; the synthesis picks one and drops the sources.
+shot(0, 'two figures', t => {
+  const pick = ease(t, c('pick'), 0.9), drop = ease(t, c('drop') + 0.4, 1.0);
+  stage(() => {
+    ground();
+    robot(180, 960, 0.55, t, { color: cyan });
+    robot(900, 960, 0.55, t, { color: cyan, dir: -1 });
+    claim(lerp(220, 540, pick), lerp(480, 400, pick), 1, '12 %', 'fuente A', amber, { k: pop(t, c('a') + 0.6), tag: 1 - drop });
+    if (pick < 0.99) claim(860, lerp(480, 900, pick), 1, '18 %', 'fuente B', cyan, { k: pop(t, c('b') + 0.6) * (1 - pick) });
+    if (pick > 0.5) slip(540, 120, 'síntesis', green, { size: 40, k: pick });
+    if (drop > 0.01) [0, 1].forEach(i => slip(480 + i * 120, 560 + 300 * drop, i ? 'fuente B' : 'fuente A', grey, { size: 26, light: 1 - drop, rot: drop * (i ? 0.5 : -0.5) }));
+  });
+}, { hard: true });
+
+// 2 · Each figure came apart from its source; nobody can get it back.
+shot(c('why'), 'without its source', t => {
+  const gone = ease(t, c('gone'), 0.5);
+  stage(() => {
+    ground();
+    claim(400, 440, 1.2, '12 %', '', amber, { tag: 0 });
+    dotted(500, 440, 860, 700, grey, t, 6, 30);
+    slip(860, 700, '???', grey, { size: 40, light: 0.4 });
+    if (gone > 0.01) nope(680, 570, 1.2 * gone);
+  });
+});
+
+// 3 · Each claim with its source, excerpt and date; keep both on conflict; dates turn it into an evolution.
+shot(c('right'), 'with source and date', t => {
+  const keep = ease(t, c('keep') + 0.4, 0.8), both = pop(t, c('both') + 1.2);
+  stage(() => {
+    ground();
+    claim(lerp(260, 300, keep), 460, 1, '12 %', 'fuente A · «…crece un 12 %…»', amber, { date: '2022', k: pop(t, c('right') + 0.6) });
+    claim(lerp(820, 780, keep), 460, 1, '18 %', 'fuente B · «…un 18 %…»', cyan, { date: '2024', k: pop(t, c('right') + 1.4) });
+    if (keep > 0.01) { o.strokeStyle = tone(green, keep); o.lineWidth = 10; o.beginPath(); o.roundRect(80, 120, 920, 760, 30); o.stroke(); slip(540, 120, 'síntesis', green, { size: 36, k: keep }); }
+    if (both > 0.01) slip(540, 460, 'conflicto', amber, { size: 34, k: both });
+  });
+});
+shot(c('dates'), 'an evolution', t => {
+  const tab = pop(t, c('table') + 1.2);
+  stage(() => {
+    ground();
+    if (tab < 0.5) { slip(300, 400, '2022', amber, { size: 60, k: pop(t, W('dates', 8)) }); slip(780, 400, '2024', cyan, { size: 60, k: pop(t, W('dates', 15)) }); }
+    table(540, 300, [['año', 'crece'], ['2022', '12 %', amber], ['2024', '18 %', cyan]], tab);
+    if (tab > 0.5) line([[360, 760], [720, 680]], 14, tone(green, tab));
+  });
+});
+
+// 4 · The tip: tables for figures, prose for news, lists for technical findings.
+tipShot(c('tip'), 'the tip', t => {
+  const a = pop(t, c('f1')), b = pop(t, c('f2')), d = pop(t, c('f3'));
+  if (a > 0.01) for (let r = 0; r < 3; r++) for (let q = 0; q < 2; q++) solid(block(150 + q * 110, 420 + r * 70 * a, 100, 60 * a, 8), amber, 260, 500, 200, { hi: 0.8, lo: 0.5 });
+  if (b > 0.01) sheet(540, 520, 0.9 * b, 6);
+  if (d > 0.01) [0, 1, 2].forEach(i => slip(870, 430 + i * 90, '• hallazgo', cyan, { size: 28, k: d }));
+});
+
+// 5 · The traps.
+shot(c('traps'), 'three doors', (t, a) => stage(() => doors(t, a, 'ABC')));
+shot(c('t1'), 'A · picking one figure', t => {
+  const pick = ease(t, c('t1') + 1, 0.6), bad = ease(t, c('x1'), 0.5);
+  stage(() => {
+    ground();
+    claim(300, 460, 1, '12 %', 'fuente A', amber, { k: 1 });
+    claim(780, 460, 1, '18 %', 'fuente B', cyan, { k: 1 - pick });
+    if (bad) { person(780, 960, 0.45, t, { color: pink, phone: false }); ask(780, 520, 110, red, bad); }
+  });
+});
+shot(c('t2'), 'B · different years, called a contradiction', t => {
+  const fix = ease(t, c('x2') + 0.6, 0.8);
+  stage(() => {
+    ground();
+    claim(300, 440, 1, '12 %', '2022', amber);
+    claim(780, 440, 1, '18 %', '2024', cyan);
+    over(() => label(fix > 0.5 ? '→' : '≠', 540, 440, { size: 120, color: fix > 0.5 ? green : red }));
+  });
+});
+shot(c('t3'), 'C · a summary that eats the sources', t => {
+  const eat = ease(t, c('t3') + 0.8, 1.2), bad = ease(t, c('x3'), 0.5);
+  stage(() => {
+    ground();
+    sheet(540, 440, 1.6, 6);
+    [0, 1, 2].forEach(i => slip(260 + i * 280, 760 + 200 * eat, ['fuente A', 'fuente B', 'fuente C'][i], grey, { size: 30, light: 1 - eat }));
+    if (bad) ask(540, 200, 120, red, bad);
+  });
+});
+
+// 6 · Every figure carries its source.
+shot(c('final'), 'the source', t => {
+  stage(() => {
+    ground();
+    claim(300, 440, 1, '12 %', 'fuente A', amber, { date: '2022' });
+    claim(780, 440, 1, '18 %', 'fuente B', cyan, { date: '2024' });
+  });
+  if (t > W('last', 0)) { g.fillStyle = '#000'; g.fillRect(0, 1050, 1080, 215); }
+  dotText('dato + fuente', 540, 1150, 860, t, W('last', 0) + 0.3, { color: green });
+});
+tip(c('hint'), c('right') - 0.1);
+tip(c('tip'), c('traps') - 0.1);
+trap(c('t1'), c('x1') - 0.22, c('t2') - 0.1);
+trap(c('t2'), c('x2') - 0.22, c('t3') - 0.1);
+trap(c('t3'), c('x3') - 0.22, c('final') - 0.1);
+setEnding(c('final'), window.TIMING.lastWordEnd + 2.4 - c('final'), 0.6, 0.5);
+ready();
+</script>

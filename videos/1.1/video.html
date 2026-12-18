@@ -1,4 +1,5 @@
 <!doctype html>
+<html lang="en">
 <meta charset="utf-8">
 <title>1.1</title>
 <link rel="stylesheet" href="../lib/dots.css">
@@ -97,6 +98,20 @@ shot(c('now'), 'paid', (t, a) => {
   });
 });
 
+// The tip: talking and asking for a tool, both at once.
+shot(c('tip'), 'the tip', t => {
+  const both = ease(t, c('both'), 0.5), no = ease(t, c('never'), 0.4);
+  stage(() => {
+    ground();
+    const on = ease(t, c('tip') + 0.12, 0.4);
+    beam(540, 120, Math.PI / 2, 1000, 1.25, amber, 0.5 * on);
+    bulb(540, 150, 1, on);
+    claude(400, 640, 150, t, { talk: both * (1 - no * 0.7) });
+    bubble(250, 400, ['Almost done!'], 330, { k: pop(t, W('both', 2)), light: 1 - 0.65 * no, size: 46 });
+    flag(690, 960, 560, t, 'tool_use', amber, { up: ease(t, W('both', 4), 0.6), size: 44 + 12 * no });
+  });
+});
+
 // 4 · Three shortcuts, and what each one does to Ana's refund.
 shot(c('traps'), 'three doors', (t, a) => {
   stage(() => {
@@ -167,6 +182,11 @@ shot(c('final'), 'the flag', t => {
   if (t > c('name')) { g.fillStyle = '#000'; g.fillRect(0, 1050, 1080, 215); }
   dotText('stop_reason', 540, 1150, 920, t, c('name'), { color: cyan });
 });
+tip(c('hint'), c('meaning'));
+tip(c('tip'), c('traps') - 0.1);
+trap(c('t1'), c('x1') - 0.22, c('t2') - 0.1);
+trap(c('t2'), c('x2') - 0.22, c('t3') - 0.1);
+trap(c('t3'), c('x3') - 0.22, c('final') - 0.1);
 setEnding(c('final'), window.TIMING.lastWordEnd + 2.4 - c('final'), 0.6, 0.5);
 ready();
 </script>

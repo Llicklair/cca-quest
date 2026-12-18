@@ -7,22 +7,27 @@ import { FLASHCARDS } from '../src/flashcards.ts';
 import { fresh, watchVideo, XP } from '../src/game.ts';
 import { LESSONS } from '../src/lessons.ts';
 import { merge, shared } from '../src/merge.ts';
-import { CLIPS, clipUrl, nextClip, STORE, type Clip } from '../src/videos.ts';
+import { CLIPS, clipName, clipUrl, nextClip, STORE, type Clip } from '../src/videos.ts';
 
 const HOY = '2026-12-17';
 const AYER = '2026-12-16';
-const CLIP: Clip = { ts: '1.1', secs: 76, v: 'abcd1234' };
+const CLIP: Clip = { ts: '1.1', lang: 'en', secs: 76, v: 'abcd1234' };
+const CLIP_ES: Clip = { ...CLIP, ts: '2.1', lang: 'es' };
 
 test('cada clip tiene lección, fichas, duración y archivo', () => {
   assert.equal(new Set(CLIPS.map((k) => k.ts)).size, CLIPS.length);
-  for (const { ts, secs, v } of CLIPS) {
+  for (const clip of CLIPS) {
+    const { ts, lang, secs, v } = clip;
     assert.ok(LESSONS.some((l) => l.ts === ts), `${ts}: sin lección`);
     assert.ok(FLASHCARDS.some((f) => f.ts === ts), `${ts}: sin fichas`);
     // Con los clips en el bucket, el archivo puede no estar en el repo; si está, es el de la versión apuntada.
-    const file = new URL(`../public/videos/${ts}-en.mp4`, import.meta.url);
+    const file = new URL(`../public/videos/${clipName(clip)}`, import.meta.url);
     if (existsSync(file)) assert.equal(createHash('sha256').update(readFileSync(file)).digest('hex').slice(0, 8), v, `${ts}: otra versión`);
     else assert.ok(STORE, `${ts}: sin archivo`);
     assert.ok(secs > 0, `${ts}: sin duración`);
+    // El idioma apuntado es el de la voz.
+    const project = JSON.parse(readFileSync(new URL(`../videos/${ts}/project.json`, import.meta.url), 'utf8'));
+    assert.equal(project.lang ?? 'en', lang, `${ts}: otro idioma`);
   }
 });
 
@@ -30,10 +35,12 @@ test('la app baja los clips de la web publicada y la web, de su propia ruta', ()
   assert.equal(clipUrl(CLIP, null, ''), 'https://llicklair.github.io/cca-quest/videos/1.1-en.mp4');
   assert.equal(clipUrl(CLIP, '/cca-quest', ''), '/cca-quest/videos/1.1-en.mp4');
   assert.equal(clipUrl(CLIP, '', ''), '/videos/1.1-en.mp4');
+  assert.equal(clipUrl(CLIP_ES, '', ''), '/videos/2.1-es.mp4');
 });
 
 test('con bucket, la web y la app bajan de él el clip con su versión en el nombre', () => {
   for (const base of [null, '/cca-quest']) assert.equal(clipUrl(CLIP, base, 'https://x.co/videos'), 'https://x.co/videos/1.1-en.abcd1234.mp4');
+  assert.equal(clipUrl(CLIP_ES, null, 'https://x.co/videos'), 'https://x.co/videos/2.1-es.abcd1234.mp4');
 });
 
 test('un clip da XP solo la primera vez que se ve entero', () => {

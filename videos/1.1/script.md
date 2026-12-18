@@ -13,7 +13,7 @@ the words walks away too early. Every fact comes from lesson 1.1 in `src/lessons
 {#empty}But the money never left the vault.
 
 **2 · Rewind**
-{#rewind}Let's rewind. {#claude}Your agent asked Claude what to do, {#two}and Claude sent back two things: {#words}a friendly sentence, {#flag}and a flag that said tool_use.
+{#rewind}Let's rewind. {#claude}Your agent asked Claude what to do, {#two}and Claude sent back two things: {#words}a friendly sentence, {#flag}and a flag that said tool_use. {#hint}Keep an eye on that flag.
 
 {#meaning}That flag means: I'm not finished, run this tool for me.
 
@@ -26,8 +26,11 @@ the words walks away too early. Every fact comes from lesson 1.1 in `src/lessons
 
 {#round}And around it goes, {#green}until the flag changes to end_turn. {#now}Only now is the job finished.
 
-**4 · The shortcuts**
-{#traps}On the exam, you will be offered shortcuts.
+**4 · The tip**
+{#tip}Here's a tip for the exam. {#both}Claude can talk and ask for a tool in the same breath, {#never}so words alone never mean it has finished.
+
+**5 · The traps**
+{#traps}Now, the traps. {#dare}Try to spot each one before it snaps.
 
 {#t1}Listen for the word “done”? {#x1}That is how Ana lost her refund.
 
@@ -35,7 +38,7 @@ the words walks away too early. Every fact comes from lesson 1.1 in `src/lessons
 
 {#t3}Give Claude more max_tokens? {#x3}You get a longer speech, and the money still doesn't move.
 
-**5 · The flag**
+**6 · The flag**
 {#final}So when an agent tells you it's done, {#dont}don't trust the words. {#last}Look at the flag. {#name}stop_reason.
 
 ## Notes

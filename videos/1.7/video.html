@@ -1,4 +1,5 @@
 <!doctype html>
+<html lang="en">
 <meta charset="utf-8">
 <title>1.7</title>
 <link rel="stylesheet" href="../lib/dots.css">
@@ -129,6 +130,17 @@ shot(c('two'), 'the fork', t => {
   });
 });
 
+tipShot(c('tip'), 'the tip', t => {
+  const a = pop(t, c('few')), b = pop(t, c('lots')), dim = 1 - 0.55 * clamp(b);
+  if (a > 0.01) { chart(280, 560, 1.15 * a, { k: dim }); ring(280, 634, 62 + 6 * Math.sin(t * 8), green, dim); }
+  slip(280, 820, '--resume', green, { size: 50, k: pop(t, W('few', 4)), light: dim });
+  if (b > 0.01) {
+    solid(block(800 - 150 * b, 400, 300 * b, 320 * b, 14), white, 780, 520, 260, { lo: 0.75 });
+    if (b > 0.9) [0, 1, 2].forEach(i => { if (t > W('lots', 3) + i * 0.3) { tick(715, 475 + i * 85, 0.5, green); line([[775, 475 + i * 85], [910 - i * 30, 475 + i * 85]], 14, '#000'); } });
+    slip(800, 820, 'new session', cyan, { size: 44, k: pop(t, W('lots', 3)) });
+  }
+});
+
 // 5 · Two careful-sounding answers.
 shot(c('traps'), 'two doors', (t, a) => stage(() => doors(t, a, 'AB')));
 shot(c('t1'), 'A · all of it, again', t => {
@@ -160,6 +172,10 @@ shot(c('final'), 'is it still true', t => {
     ask(860, 270, 300, amber, p);
   });
 });
+tip(c('hint'), c('resume') - 0.1);
+tip(c('tip'), c('traps') - 0.1);
+trap(c('t1'), c('x1') - 0.22, c('t2') - 0.1);
+trap(c('t2'), c('x2') - 0.22, c('final') - 0.1);
 setEnding(c('final'), window.TIMING.lastWordEnd + 2.2 - c('final'), 0.6, 0.5);
 ready();
 </script>

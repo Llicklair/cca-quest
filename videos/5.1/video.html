@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>5.1</title>
+<link rel="stylesheet" href="../lib/dots.css">
+<div id="set"></div>
+<canvas id="bg" width="1080" height="1920"></canvas>
+<div id="stage"></div>
+<div id="caps"></div><div id="flash"></div><div id="fade"></div>
+<script src="timing.js"></script>
+<script src="../studio/engine.js"></script>
+<script src="../lib/dots.js"></script>
+<script>
+// The case facts: one row per issue. k: how far it has been written.
+const FACTS = [['#4417', '89 $', '3 mar', 'pendiente', amber], ['#4420', 'cambio', '5 mar', 'enviado', cyan], ['#4431', 'factura', '—', 'abierto', pink]];
+function facts(x, y, s, t, { k = 1, rows = 3, at = 0 } = {}) {
+  if (k < 0.01) return;
+  solid(block(x - 400 * s, y - 60 * s, 800 * s, (100 + rows * 90) * s, 20 * s), '#1F2A25', x, y, 400 * s, { hi: 1, lo: 1 });
+  slip(x, y - 60 * s, 'hechos del caso', green, { size: 34 * s, k });
+  FACTS.slice(0, rows).forEach(([id, amt, d, st, col], i) => {
+    const ry = y + (30 + i * 90) * s, a = pop(t, at + i * 0.4) * k;
+    [[id, -300], [amt, -120], [d, 60], [st, 240]].forEach(([w, dx]) => slip(x + dx * s, ry, w, col, { size: 30 * s, k: a }));
+  });
+}
+// A chat message, left (customer) or right (agent).
+const msg = (x, y, w, col, light = 1) => solid(block(x - w / 2, y - 26, w, 52, 26), col, x, y, w, { hi: 0.8 * light, lo: 0.5 });
+
+// 1 · Forty turns, a summary, and the promised $89 turns into "some money, soon".
+shot(0, 'the forgotten refund', t => {
+  const n = Math.floor(prog(t, c('hook'), c('sum')) * 16), squash = ease(t, c('sum'), 0.8), forgot = ease(t, c('forgot'), 0.5);
+  stage(() => {
+    ground();
+    person(130, 960, 0.5, t, { color: amber, mood: -forgot });
+    robot(950, 960, 0.6, t, { dir: -1, eyes: 1 - 0.6 * forgot });
+    if (squash < 1) for (let i = 0; i < Math.min(n, 9); i++) {
+      const j = n - 1 - i, y = 760 - i * 70, left = j % 2 === 0;
+      if (y < 120) break;
+      msg(left ? 380 : 700, lerp(y, 450, squash), left ? 300 : 260, left ? grey : green, 1 - squash);
+    }
+    if (t > c('promise') && t < c('sum')) slip(700, 220, '89 $ · antes del 3 mar', green, { size: 40, k: pop(t, c('promise') + 1) });
+    if (squash > 0.01) { sheet(540, 460, 1.4 * squash, 4, { color: grey }); slip(540, 160, 'resumen', grey, { size: 40, k: squash }); }
+    if (t > c('vague')) slip(540, 760, 'algo de dinero, pronto', grey, { size: 40, k: pop(t, c('vague') + 0.6) });
+    if (forgot > 0.01) { slip(540, 870, 'turno 40', white, { size: 30, k: forgot }); ask(860, 620, 120, red, forgot); }
+  });
+}, { hard: true });
+
+// 2 · A summary keeps the gist and loses the numbers.
+shot(c('why'), 'summaries blur', t => {
+  const lose = ease(t, c('lose'), 1.4);
+  stage(() => {
+    ground();
+    sheet(540, 520, 1.6, 4, { color: grey });
+    [['89 $', 260, 260], ['3 mar', 820, 300], ['#4417', 300, 700], ['cliente: hoy', 800, 720]].forEach(([w, x, y], i) => {
+      const f = ease(t, c('lose') + i * 0.3, 1.0);
+      slip(x, y + 200 * f, w, amber, { size: 40, k: 1 - f, rot: f * (i % 2 ? 0.3 : -0.3) });
+    });
+    if (lose > 0.01) over(() => label('…', 540, 520, { size: 120, color: '#000', alpha: lose }));
+  });
+});
+
+// 3 · A case-facts block outside the summary, in every message; trim tool output; key findings first.
+shot(c('right'), 'the facts block', t => {
+  const every = t > c('every');
+  stage(() => {
+    ground();
+    facts(540, 220, 1, t, { k: pop(t, c('right') + 0.5), at: c('each') + 0.4 });
+    if (every) [0, 1, 2].forEach(i => fly(t, c('every') + 0.3 + i * 0.6, 0.9, [540, 360], [220 + i * 320, 760], (a, b) => envelope(a, b, 0.9), { arc: 40, stay: true }));
+    if (every) [0, 1, 2].forEach(i => slip(220 + i * 320, 680, 'hechos', green, { size: 24, k: pop(t, c('every') + 1.2 + i * 0.6) }));
+  });
+});
+shot(c('tools'), 'trim the tool output', t => {
+  const trim = ease(t, c('trim'), 0.8), top = ease(t, c('top') + 0.6, 0.8);
+  stage(() => {
+    ground();
+    if (t < c('top')) {
+      for (let i = 0; i < 40; i++) {
+        const keep = [2, 9, 17, 23, 31].includes(i), x = 160 + (i % 5) * 190, y = 170 + (i / 5 | 0) * 90;
+        const ty = 300 + [2, 9, 17, 23, 31].indexOf(i) * 110;
+        const px = keep ? lerp(x, 540, trim) : x, py = keep ? lerp(y, ty, trim) : y;
+        solid(block(px - 80, py - 22, 160, 44, 12), keep ? green : grey, px, py, 100, { hi: keep ? 1 : 0.6 * (1 - trim), lo: 0.3 });
+      }
+      if (trim > 0.5) slip(540, 180, '5 de 40', green, { size: 44, k: trim });
+      return;
+    }
+    sheet(540, 520, 2.2, 6, { color: white });
+    const y = lerp(560, 330, top);
+    slip(540, y, '89 $ · antes del 3 mar', green, { size: 40 });
+    if (top > 0.5) slip(540, 240, 'HALLAZGOS', amber, { size: 34, k: top });
+  });
+});
+
+// 4 · The tip: the whole conversation in every request, facts at the front.
+tipShot(c('tip'), 'the tip', t => {
+  const h = pop(t, c('hist')), f = pop(t, c('facts'));
+  for (let i = 0; i < 6; i++) msg(i % 2 ? 640 : 440, 860 - i * 60, i % 2 ? 260 : 300, i % 2 ? green : grey, h);
+  if (f > 0.01) facts(540, 420, 0.7, t, { k: f, at: c('facts') + 0.3 });
+});
+
+// 5 · The traps.
+shot(c('traps'), 'three doors', (t, a) => stage(() => doors(t, a, 'ABC')));
+shot(c('t1'), 'A · trusting the summary', t => {
+  const bad = ease(t, c('x1') + 0.6, 0.8);
+  stage(() => {
+    ground();
+    sheet(540, 480, 1.4, 4, { color: grey });
+    slip(540, 250, '89 $ · antes del 3 mar', green, { size: 40, light: 1 - bad });
+    slip(540, 750, 'algo, pronto', grey, { size: 40, k: bad });
+  });
+});
+shot(c('t2'), 'B · all forty fields', t => {
+  const fill = prog(t, c('t2') + 0.3, c('x2') + 0.5), push = ease(t, c('x2'), 0.8);
+  stage(() => {
+    ground();
+    o.strokeStyle = tone(white, 0.7); o.lineWidth = 10; o.beginPath(); o.roundRect(140, 160, 800, 640, 24); o.stroke();
+    for (let i = 0; i < Math.floor(fill * 40); i++) solid(block(170 + (i % 5) * 152, 190 + (i / 5 | 0) * 72, 136, 48, 10), grey, 540, 400, 400, { hi: 0.6, lo: 0.3 });
+    slip(540 + 420 * push, 860, '89 $ · 3 mar', green, { size: 40, light: 1 - 0.6 * push });
+  });
+});
+shot(c('t3'), 'C · only the last message', t => {
+  const bad = ease(t, c('x3'), 0.5);
+  stage(() => {
+    ground();
+    for (let i = 0; i < 6; i++) msg(i % 2 ? 640 : 440, 760 - i * 80, i % 2 ? 260 : 300, i % 2 ? green : grey, i === 0 ? 1 : 0.25);
+    fly(t, c('t3') + 0.6, 0.9, [440, 760], [860, 300], (a, b) => envelope(a, b, 1.1), { arc: 60, stay: true });
+    if (bad) { robot(860, 960, 0.5, t, { dir: -1 }); ask(860, 560, 110, red, bad); }
+  });
+});
+
+// 6 · The numbers stay out of the summary.
+shot(c('final'), 'the facts', t => {
+  stage(() => {
+    ground();
+    facts(540, 340, 1, t, { at: c('final') + 0.3 });
+    person(140, 960, 0.45, t, { color: amber, mood: 0.6 });
+    robot(940, 960, 0.55, t, { dir: -1 });
+  });
+  if (t > W('last', 0)) { g.fillStyle = '#000'; g.fillRect(0, 1050, 1080, 215); }
+  dotText('case facts', 540, 1150, 820, t, W('last', 0) + 0.3, { color: green });
+});
+tip(c('hint'), c('right') - 0.1);
+tip(c('tip'), c('traps') - 0.1);
+trap(c('t1'), c('x1') - 0.22, c('t2') - 0.1);
+trap(c('t2'), c('x2') - 0.22, c('t3') - 0.1);
+trap(c('t3'), c('x3') - 0.22, c('final') - 0.1);
+setEnding(c('final'), window.TIMING.lastWordEnd + 2.4 - c('final'), 0.6, 0.5);
+ready();
+</script>

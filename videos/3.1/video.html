@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>3.1</title>
+<link rel="stylesheet" href="../lib/dots.css">
+<div id="set"></div>
+<canvas id="bg" width="1080" height="1920"></canvas>
+<div id="stage"></div>
+<div id="caps"></div><div id="flash"></div><div id="fade"></div>
+<script src="timing.js"></script>
+<script src="../studio/engine.js"></script>
+<script src="../lib/dots.js"></script>
+<script>
+const nora = (x, y, s, t, opt) => person(x, y, s, t, { color: cyan, phone: false, ...opt });
+const you = (x, y, s, t, opt) => person(x, y, s, t, { color: amber, phone: false, ...opt });
+// Your notebook: the personal CLAUDE.md. A pink book with rings.
+function notebook(x, y, s, k = 1) {
+  if (s <= 0.01) return;
+  solid(block(x - 70 * s, y - 90 * s, 140 * s, 180 * s, 12 * s), pink, x - 20, y - 30, 130 * s, { hi: k, lo: 0.6 });
+  for (let i = 0; i < 4; i++) ring(x - 70 * s, y - 60 * s + i * 40 * s, 12 * s, white, k, 6 * s);
+  for (let i = 0; i < 3; i++) line([[x - 34 * s, y + (i * 34 - 40) * s], [x + (44 - i * 12) * s, y + (i * 34 - 40) * s]], 10 * s, '#000');
+}
+// A house: your own computer.
+function home(x, y, s, k = 1) {
+  solid(block(x - 150 * s, y - 180 * s, 300 * s, 180 * s, 8), grey, x, y - 90 * s, 200 * s, { hi: 0.5 * k, lo: 0.5 });
+  solid(() => { o.moveTo(x - 190 * s, y - 175 * s); o.lineTo(x, y - 320 * s); o.lineTo(x + 190 * s, y - 175 * s); o.closePath(); }, red, x, y - 240 * s, 160 * s, { hi: 0.7 * k });
+}
+// The repo: a shelf with books everybody can take.
+function shelf(x, y, n = 0, k = 1, colors = [green]) {
+  solid(block(x - 230, y, 460, 26, 8), '#B5713A', x, y + 10, 300, { hi: 0.75 * k });
+  for (let i = 0; i < n; i++) book(x - 160 + i * 80, y, 62, 200 - (i % 2) * 30, colors[i % colors.length], k);
+}
+const NAMES_BAD = ['getUserData', 'fetch_usr2', 'UsrLoader'], NAMES_OK = ['get_user', 'get_order', 'get_cart'];
+
+// 1 · With Nora, no; with you, yes.
+shot(0, 'Nora asks', t => {
+  const bad = t > c('bad'), me = ease(t, c('you'), 0.7, E.inOut);
+  stage(() => {
+    ground();
+    const dx = -me * 1100;
+    nora(220 + dx, 960, 1.2, t, { mood: bad ? -0.6 : 0.4 });
+    robot(560 + dx, 960, 0.95, t, { dir: -1, arms: bad ? 0.6 : 0 });
+    bubble(260 + dx, 190, ['Una función,', 'por favor'], 230 + dx, { k: pop(t, c('her')) * (bad ? 0 : 1), size: 46 });
+    if (bad) NAMES_BAD.forEach((n, i) => { slip(810 + dx, 260 + i * 130, n, red, { size: 40, k: pop(t, c('bad') + 0.3 + i * 0.3) }); if (t > c('bad') + 1.4) nope(990 + dx, 260 + i * 130, 0.7); });
+    you(1320 + dx, 960, 1.2, t, { mood: 0.8 });
+    robot(1660 + dx, 960, 0.95, t, { dir: -1, arms: 0.4 });
+    NAMES_OK.forEach((n, i) => { slip(1890 + dx, 260 + i * 130, n, green, { size: 40, k: pop(t, c('you') + 0.8 + i * 0.25) }); tick(2050 + dx, 260 + i * 130, 0.7 * pop(t, c('you') + 1 + i * 0.25), green); });
+  });
+}, { hard: true });
+
+// 2 · The rules are in your notebook, in your house.
+shot(c('why'), 'the notebook', t => {
+  const mine = ease(t, c('mine'), 0.7, E.inOut), h = ease(t, c('home'), 0.5), cut = pop(t, W('home', 6));
+  stage(() => {
+    ground();
+    if (h > 0.01) { home(290, 960, 1.15, h); shelf(800, 640, 3, 1, [green, cyan, amber]); slip(800, 720, 'repo', green, { size: 46 }); }
+    if (mine < 1) robot(lerp(540, 900, mine), 960, 1, t, { dir: -1, arms: 0.4 });
+    beam(540, 640, -Math.PI / 2, 250, 0.7, amber, 0.4 * (1 - mine));
+    you(lerp(1250, 290, h), 960, h ? 0.8 : 1, t, { mood: 0.6, light: 1 });
+    notebook(lerp(540, 420, mine), lerp(330, 690, mine) , lerp(2, 0.9, mine));
+    slip(lerp(540, 290, mine), lerp(590, 490, mine), '~/.claude/CLAUDE.md', pink, { size: 36, k: pop(t, W('mine', 6)) });
+    if (cut > 0.01) { dotted(480, 600, 600, 600, tone(red, 0.9), t); nope(545, 600, 1.4 * cut); }
+  });
+});
+
+// 3 · On the shelf; one per folder; split it; import.
+shot(c('right'), 'on the shelf', t => {
+  const up = ease(t, c('right') + 0.3, 1, E.inOut), fold = pop(t, c('folder') + 0.3);
+  stage(() => {
+    ground();
+    shelf(540, 520, 0);
+    const bx = lerp(200, 540, up), by = lerp(800, 520, up) - Math.sin(up * Math.PI) * 200;
+    if (up < 0.6) notebook(bx, by - 90, 0.9); else book(bx, by, 110, 300, green);
+    slip(540, 600, 'CLAUDE.md', green, { size: 44, k: up >= 1 ? 1 : 0 });
+    [nora, you, (x, y, s, tt, o2) => robot(x, y, s * 0.85, tt, o2)].forEach((who, i) => {
+      const x = 200 + i * 340;
+      who(x, 1000, 0.62, t, { mood: 0.6 });
+      fly(t, c('clone') + 0.4 + i * 0.3, 0.8, [540, 420], [x, 650], (a, b) => book(a, b, 48, 120, green), { arc: 120, stay: true });
+    });
+    if (fold > 0.01) { folder(900, 300, 0.8 * fold, { open: 1 }); book(900, 300, 40, 100 * fold, cyan); slip(900, 120, 'src/api/', cyan, { size: 36, k: fold }); }
+  });
+});
+shot(c('fat'), 'chapters', t => {
+  const fat = ease(t, c('fat'), 1.2), sp = ease(t, c('split'), 0.6, E.inOut), im = ease(t, c('imp'), 0.5);
+  const CH = [['testing.md', amber], ['api.md', cyan], ['deploy.md', pink]];
+  stage(() => {
+    ground();
+    if (sp < 0.5) { const w = lerp(110, 520, fat); book(540, 900, w * (1 - sp), lerp(300, 620, fat), green); if (fat > 0.9) [0, 1, 2].forEach(i => ask(260 + i * 280, 200, 110, red, fat - 0.9 < 0 ? 0 : (fat - 0.9) * 10)); }
+    else CH.forEach(([n, color], i) => { const x = lerp(540, 240 + i * 300, (sp - 0.5) * 2), on = im <= 0 || i < 2 ? 1 : 0.35; book(x, 720, 110, 300, color, on); slip(x, 780, n, color, { size: 34, light: on }); });
+    if (im > 0.01) { folder(540, 1000, 0.75, { open: 1 }); slip(540, 880, '@import', green, { size: 44, k: im }); [0, 1].forEach(i => dotted(540, 880, 240 + i * 300, 760, tone(green, im), t)); }
+  });
+});
+
+// 4 · The tip: /memory.
+tipShot(c('tip'), 'the tip', t => {
+  const a = pop(t, c('works')), m = pop(t, c('mem'));
+  if (m < 0.01) { robot(300, 1000, 0.7 * a, t, { arms: 0.5 }); tick(300, 560, a, green); robot(780, 1000, 0.7 * a, t, { dir: -1 }); nope(780, 560, a); return; }
+  slip(540, 380, '/memory', green, { size: 64, k: m });
+  sheet(540, 700, 1.4 * m, 0);
+  [['~/.claude/CLAUDE.md', true], ['CLAUDE.md', false], ['.claude/rules/', false]].forEach(([n, on], i) => { const k = pop(t, c('mem') + 0.8 + i * 0.4); if (k > 0.01) { slip(560, 600 + i * 90, n, on ? pink : grey, { size: 30, k }); if (on) tick(410, 600, 0.6, green); } });
+});
+
+// 5 · The traps.
+shot(c('traps'), 'three doors', (t, a) => stage(() => doors(t, a, 'ABC')));
+shot(c('t1'), 'A · your notebook', t => {
+  const bad = ease(t, c('x1'), 0.4);
+  stage(() => {
+    ground();
+    home(330, 960, 1.3); notebook(330, 800, 0.8);
+    const r = walkTo(t, c('t1') + 0.4, 1.4, 1250, 820);
+    nora(r.x, 960, 1.05, t, { mood: -bad });
+    if (bad) ask(820, 400, 150, red, bad);
+  });
+});
+shot(c('t2'), 'B · a fat book', t => {
+  const g2 = prog(t, c('t2'), c('x2') + 1.5), bad = ease(t, c('x2'), 0.4);
+  stage(() => {
+    ground();
+    book(540, 960, lerp(160, 760, g2), lerp(300, 820, g2), green, 1 - 0.4 * bad);
+    robot(140, 960, 0.8, t, { light: 1 - 0.4 * bad, eyes: 1 - 0.6 * bad });
+    zzz(220, 560, t, bad);
+  });
+});
+shot(c('t3'), 'C · guessing', t => {
+  const m = pop(t, W('x3', 2));
+  stage(() => {
+    ground();
+    you(220, 960, 1.05, t, { mood: -0.5 });
+    if (m < 0.01) { sheet(640, 480, 1.6, 4); pencil(800, 380 + Math.sin(t * 12) * 30, 1.1); [0, 1].forEach(i => ask(560 + i * 220, 180, 110, red)); }
+    else { slip(640, 300, '/memory', green, { size: 60, k: m }); sheet(640, 600, 1.3 * m, 3, { marks: { 0: pink } }); }
+  });
+});
+
+// 6 · On the shelf.
+shot(c('final'), 'in the repo', t => {
+  const p = ease(t, c('last'), 0.9, E.inOut);
+  stage(() => {
+    ground();
+    shelf(540, 560, 0);
+    if (p < 0.6) notebook(lerp(220, 540, p / 0.6), lerp(820, 470, p / 0.6), 1);
+    else book(540, 560, 110, 300, green);
+    [cyan, amber, white].forEach((color, i) => robot(250 + i * 290, 1000, 0.55, t, { color, arms: p }));
+  });
+  if (t > W('last', 3)) { g.fillStyle = '#000'; g.fillRect(0, 1050, 1080, 215); }
+  dotText('CLAUDE.md', 540, 1150, 820, t, W('last', 3), { color: green });
+});
+tip(c('hint'), c('right') - 0.1);
+tip(c('tip'), c('traps') - 0.1);
+trap(c('t1'), c('x1') - 0.22, c('t2') - 0.1);
+trap(c('t2'), c('x2') - 0.22, c('t3') - 0.1);
+trap(c('t3'), c('x3') - 0.22, c('final') - 0.1);
+setEnding(c('final'), window.TIMING.lastWordEnd + 2.4 - c('final'), 0.6, 0.5);
+ready();
+</script>

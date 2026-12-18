@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>2.4</title>
+<link rel="stylesheet" href="../lib/dots.css">
+<div id="set"></div>
+<canvas id="bg" width="1080" height="1920"></canvas>
+<div id="stage"></div>
+<div id="caps"></div><div id="flash"></div><div id="fade"></div>
+<script src="timing.js"></script>
+<script src="../studio/engine.js"></script>
+<script src="../lib/dots.js"></script>
+<script>
+const eva = (x, y, s, t, opt) => person(x, y, s, t, { color: green, phone: false, ...opt });
+// The team's board: .mcp.json. Cards hang from it.
+function board(x, y, w, h, k = 1) {
+  solid(block(x - w / 2, y - h / 2, w, h, 20), '#B5713A', x - w * 0.2, y - h * 0.3, w * 0.75, { hi: 0.75 * k, lo: 0.5 });
+  o.fillStyle = '#000'; o.beginPath(); o.roundRect(x - w / 2 + 26, y - h / 2 + 26, w - 52, h - 52, 10); o.fill();
+}
+// A connected tool: a plug.
+function plug(x, y, s, color = cyan, k = 1) {
+  line([[x, y + 44 * s], [x, y + 96 * s]], 15 * s, tone(color, 0.7 * k));
+  solid(block(x - 46 * s, y - 34 * s, 92 * s, 84 * s, 18 * s), color, x - 10, y - 10, 80 * s, { hi: k });
+  for (const d of [-22, 22]) line([[x + d * s, y - 38 * s], [x + d * s, y - 74 * s]], 15 * s, tone(white, k));
+}
+function bomb(x, y, s, t, k = 1) {
+  solid(circle(x, y, 62 * s), grey, x - 10, y - 10, 70 * s, { hi: 0.8 * k }); line([[x + 36 * s, y - 50 * s], [x + 62 * s, y - 88 * s]], 13 * s, tone(amber, k));
+  for (let i = 0; i < 5; i++) { const a = i * 1.26 + t * 9; line([[x + 66 * s, y - 94 * s], [x + (66 + Math.cos(a) * 30) * s, y + (-94 + Math.sin(a) * 30) * s]], 8 * s, tone(i % 2 ? red : amber, k)); }
+}
+// A chest of drawers: what there is to find out.
+function drawers(x, y, s, open = -1, k = 1) {
+  at(x, y, s, () => {
+    solid(block(-210, -560, 420, 560, 20), amber, -60, -400, 480, { hi: 0.5 * k });
+    for (let i = 0; i < 12; i++) { const a = -135 + (i % 3) * 135, b = -490 + (i / 3 | 0) * 136, me = i === open; solid(block(a - 58, b - 52, 116, 104, 10), me ? white : amber, a, b, 90, { hi: (me ? 0.95 : 0.8) * k }); solid(circle(a, b, 10), white, a, b, 11, { hi: k }); }
+  });
+}
+
+// 1 · A key left in the board.
+shot(0, 'the board', t => {
+  const up = ease(t, c('share') + 0.3, 0.6, E.inOut), k = pop(t, c('key') + 0.2);
+  stage(() => {
+    ground();
+    board(700, 400, 600, 560);
+    eva(220, 960, 1.15, t, { mood: 0.8 });
+    plug(lerp(330, 700, up), lerp(720, 360, up) - Math.sin(up * Math.PI) * 120, lerp(1, 1.5, up));
+    if (k > 0.01) { doorKey(680, 590, 1.1 * k); ring(690, 590, 130 * k, amber, 0.5); }
+  });
+}, { hard: true });
+shot(c('night'), 'the night', t => {
+  const r = walkTo(t, c('night') + 0.2, 1.5, 1300, 560), got = ease(t, c('gone') + 0.1, 0.4), out = walkTo(t, c('gone') + 0.6, 1.2, 560, -300), x = t > c('gone') + 0.6 ? out.x : r.x;
+  stage(() => {
+    ground();
+    moon(130, 120, 62);
+    board(700, 400, 600, 560, 0.45); plug(700, 360, 1.5, cyan, 0.45);
+    person(x, 960, 1.1, t, { color: grey, mask: true, phone: false, mood: got });
+    doorKey(lerp(680, x + 20, got), lerp(590, 770, got), 1.1);
+    if (t > c('gone') + 1) ring(690, 590, 90 + 10 * Math.sin(t * 8), red, 0.9);
+  });
+});
+
+// 2 · Everybody reads the board. A name instead of the key.
+shot(c('why'), 'everybody reads it', t => {
+  const all = t > c('everyone'), no = pop(t, W('secret', 3)), v = pop(t, c('var') + 0.4), own = t > c('own');
+  stage(() => {
+    ground();
+    board(540, 330, 760, 480); plug(330, 290, 1.4);
+    slip(540, 70, '.mcp.json', cyan, { size: 54, k: pop(t, W('why', 7)) });
+    if (v < 0.01) { if (t > c('secret')) { doorKey(680, 320, 1.6); if (no > 0.01) nope(700, 330, 2.6 * no); } }
+    slip(690, 320, '${GITHUB_TOKEN}', green, { size: 40, k: v });
+    [amber, cyan, pink, white].forEach((color, i) => {
+      const k = ease(t, c('everyone') + i * 0.15, 0.4, E.back), x = 150 + i * 260;
+      if (!all || k < 0.01) return;
+      robot(x, 1000, 0.75 * k, t, { color, dir: i < 2 ? 1 : -1, arms: own ? 0.5 : 0 });
+      if (own) doorKey(x, 600, 0.75 * ease(t, c('own') + i * 0.18, 0.3, E.back), color);
+    });
+  });
+});
+
+// 3 · The experiment in your own pocket; then the catalogue.
+shot(c('exp'), 'the pocket', t => {
+  const boom = (t - c('exp')) % 1.3, p = ease(t, c('pocket') + 0.2, 0.8, E.inOut), both = ease(t, c('both'), 0.5);
+  stage(() => {
+    ground();
+    eva(lerp(540, 230, both), 960, lerp(1.6, 1.1, both), t, { mood: p ? 0.8 : -0.4 });
+    const px = lerp(540, 230, both), ps = lerp(1.6, 1.1, both);
+    if (p > 0.5) solid(block(px - 62 * ps, 960 - 120 * ps, 124 * ps, 100 * ps, 14), green, px - 10, 900, 90 * ps, { hi: 1 });
+    if (!both) { bomb(lerp(860, 540, p), lerp(420, 800, p), lerp(1.5, 0.7, p), t); if (!p) sparks(900, 300, t, c('exp') + 0.9, amber); }
+    slip(540, 110, '~/.claude.json', pink, { size: 54, k: pop(t, W('pocket', 8)) * (1 - both) });
+    if (both) { robot(690, 960, 1.1, t, { arms: both }); plug(520, 350, 1.3 * both); bomb(880, 380, 1.1 * both, t); }
+  });
+});
+shot(c('blind'), 'the catalogue', t => {
+  const cat = ease(t, c('res'), 0.5, E.back), see = ease(t, c('sees') + 0.6, 0.4), n = Math.floor((t - c('blind')) * 5);
+  stage(() => {
+    ground();
+    drawers(760, 960, 1.15, see ? 7 : cat > 0.01 ? -1 : n % 12, 1 - 0.35 * cat * (1 - see));
+    robot(270, 960, 1.05, t, { dir: 1, walk: 0, arms: see ? 1 : cat > 0.01 ? 0.3 : Math.abs(Math.sin(t * 10)), eyes: 1 });
+    if (cat < 0.01) over(() => label(String(Math.min(99, n + 1)), 270, 330, { size: 130, color: red }));
+    else { sheet(270, 300, 1.45 * cat, 5, { marks: see ? { 2: green } : {} }); slip(270, 80, 'MCP resource', cyan, { size: 42, k: cat }); }
+    if (see) { dotted(385, 300, 690, 600, tone(green, see), t); ring(760, 655, 92, green, see); }
+  });
+});
+
+// 4 · The tip.
+tipShot(c('tip'), 'the tip', t => {
+  const a = pop(t, c('team')), b = pop(t, c('me')), dim = 1 - 0.5 * clamp(b);
+  if (a > 0.01) { board(285, 620, 420 * a, 340 * a, dim); plug(285, 600, 1.1 * a, cyan, dim); [amber, cyan, pink].forEach((color, i) => robot(165 + i * 120, 1010, 0.45 * a, t, { color, light: dim })); }
+  slip(285, 400, '.mcp.json', cyan, { size: 42, k: pop(t, W('team', 4)), light: dim });
+  if (b > 0.01) { eva(800, 1000, 0.9 * b, t, { mood: 0.8 }); bomb(800, 900, 0.55 * b, t); }
+  slip(800, 400 + 100, '~/.claude.json', pink, { size: 40, k: pop(t, W('me', 7)) });
+});
+
+// 5 · The traps.
+shot(c('traps'), 'three doors', (t, a) => stage(() => doors(t, a, 'ABC')));
+shot(c('t1'), 'A · the token', t => {
+  const bad = ease(t, c('x1'), 0.3);
+  stage(() => {
+    ground();
+    board(540, 330, 700, 460); slip(540, 70, '.mcp.json', cyan, { size: 50 });
+    doorKey(520, 330, 2.3 * pop(t, W('t1', 2)), bad ? red : amber);
+    if (bad) for (let i = 0; i < 5; i++) { const k = ease(t, c('x1') + i * 0.22, 0.4, E.back), x = 110 + i * 215; if (k > 0.01) { person(x, 1010, 0.6 * k, t, { color: grey, mask: true, phone: false, mood: 0.8 }); doorKey(x, 690, 0.7 * k, red); } }
+  });
+});
+shot(c('t2'), 'B · building it again', t => {
+  const done = ease(t, c('x2'), 0.5, E.back), save = ease(t, c('save'), 0.5), n = Math.floor(prog(t, c('t2'), c('x2')) * 9.9);
+  stage(() => {
+    ground();
+    const dim = 1 - 0.5 * clamp(done);
+    for (let i = 0; i < n; i++) solid(block(90 + (i % 3) * 120 + (i / 3 | 0) % 2 * 24, 870 - (i / 3 | 0) * 96, 110, 84, 8), red, 150 + (i % 3) * 120, 900 - (i / 3 | 0) * 96, 90, { hi: 0.8 * dim * (1 - 0.6 * save) });
+    robot(560, 960, 0.95, t, { dir: save ? 1 : -1, arms: done > 0.01 ? save : Math.abs(Math.sin(t * 9)), light: 1 });
+    if (done < 0.01) hammer(460, 560, 1, Math.sin(t * 9) * 0.6 - 0.4);
+    else { plug(850, 420, 2.2 * done, cyan, 1 - 0.4 * save); slip(850, 700, 'Jira', cyan, { size: 64, k: done, light: 1 - 0.4 * save }); sparks(850, 420, t, c('x2') + 0.1, cyan); }
+    if (save) plug(560, 320, 1.5 * ease(t, c('save') + 0.4, 0.4, E.back), green);
+  });
+});
+shot(c('t3'), 'C · a hundred drawers', t => {
+  const cat = ease(t, W('x3', 5), 0.4, E.back), n = Math.floor((t - c('t3')) * 7);
+  stage(() => {
+    ground();
+    drawers(760, 960, 1.15, cat > 0.01 ? 7 : n % 12, cat > 0.01 ? 0.7 : 1);
+    robot(270, 960, 1.05, t, { arms: cat > 0.01 ? 1 : Math.abs(Math.sin(t * 13)), dir: 1 });
+    if (cat > 0.01) { sheet(270, 300, 1.45 * cat, 5, { marks: { 2: green } }); ring(760, 655, 92, green, clamp(cat)); }
+    else { over(() => label(String(Math.min(100, n * 3 + 1)), 270, 320, { size: 130, color: red })); }
+  });
+});
+
+// 6 · Look at the key.
+shot(c('final'), 'no key in it', t => {
+  const p = ease(t, c('last'), 0.6, E.inOut), off = ease(t, W('last', 3), 0.5, E.inOut);
+  stage(() => {
+    ground();
+    board(640, 400, 620, 560); plug(640, 340, 1.5);
+    doorKey(lerp(620, 450, off), lerp(580, 800, off), 1.15);
+    if (p && !off) ring(635, 585, 130 + 10 * Math.sin(t * 8), red, p);
+    eva(200, 960, 1.15, t, { mood: off });
+  });
+  if (t > W('last', 6)) { g.fillStyle = '#000'; g.fillRect(0, 1050, 1080, 215); }
+  dotText('.mcp.json', 540, 1150, 860, t, W('last', 6), { color: cyan });
+});
+tip(c('hint'), c('exp') - 0.1);
+tip(c('tip'), c('traps') - 0.1);
+trap(c('t1'), c('x1') - 0.22, c('t2') - 0.1);
+trap(c('t2'), c('x2') - 0.22, c('t3') - 0.1);
+trap(c('t3'), c('x3') - 0.22, c('final') - 0.1);
+setEnding(c('final'), window.TIMING.lastWordEnd + 2.4 - c('final'), 0.6, 0.5);
+ready();
+</script>

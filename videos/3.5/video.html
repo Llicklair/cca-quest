@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>3.5</title>
+<link rel="stylesheet" href="../lib/dots.css">
+<div id="set"></div>
+<canvas id="bg" width="1080" height="1920"></canvas>
+<div id="stage"></div>
+<div id="caps"></div><div id="flash"></div><div id="fade"></div>
+<script src="timing.js"></script>
+<script src="../studio/engine.js"></script>
+<script src="../lib/dots.js"></script>
+<script>
+const IN = ['3/7/24', 'July 3 2024', '2024.07.03'], GOOD = '03/07/2024';
+const MIXES = [['07/03/2024', '3-Jul-24', '2024/7/3'], ['Jul 3', '03.07.24', '7/3/2024'], ['3 julio', '2024-07-03', '03/07']];
+const you = (x, y, s, t, opt) => person(x, y, s, t, { color: amber, phone: false, ...opt });
+// A row of tests: green when passing.
+function tests(x, y, n, pass, t) { for (let i = 0; i < n; i++) { const ok = i < pass; solid(circle(x + i * 90, y, 30), ok ? green : red, x + i * 90, y, 32, { hi: ok ? 1 : 0.6 + 0.3 * Math.sin(t * 6) }); } }
+// A knot: two ropes tangled (k 0..1), or apart.
+function ropes(x, y, s, tangled, k = 1) {
+  for (const [d, color] of [[-1, amber], [1, cyan]]) { const pts = []; for (let q = 0; q <= 1.001; q += 0.05) pts.push([x + (q - 0.5) * 300 * s, y + d * (tangled ? Math.sin(q * 12) * 40 : 50) * s]); line(pts, 16 * s, tone(color, k)); }
+}
+
+// 1 · Same dates, please. A mix. Again.
+shot(0, 'the dates', t => {
+  const round = t > c('third') ? 2 : t > c('out2') ? 1 : t > c('out') ? 0 : -1, at0 = [c('out'), c('out2'), c('third')][Math.max(0, round)];
+  const talk = (t > c('again') && t < c('out2')) || t > c('third');
+  stage(() => {
+    ground();
+    you(200, 960, 1.15, t, { mood: -0.3 * Math.max(0, round) });
+    claude(820, 230, 110, t, { talk: talk ? 0.2 : 0.8 });
+    slip(540, 160, GOOD, green, { size: 52, k: pop(t, c('fmt')) });
+    if (talk) bubble(330, 360, ['Día, mes', 'y año...'], 260, { size: 44 });
+    else if (round >= 0) MIXES[round].forEach((m, i) => slip(760, 450 + i * 140, m, [red, amber, pink][i], { size: 44, k: pop(t, at0 + 0.3 + i * 0.2) }));
+    if (round >= 0) over(() => label('×' + (round + 1), 830, 980, { size: 70, color: red }));
+  });
+}, { hard: true });
+
+// 2 · Words can be read many ways.
+shot(c('why'), 'many readings', t => {
+  const e = ease(t, c('each'), 0.4), n = Math.floor(t * 2.5) % 3;
+  stage(() => {
+    ground();
+    sheet(300, 520, 1.6, 5);
+    [0, 1, 2].forEach(i => { dotted(420, 520, 640, 320 + i * 220, tone(white, 0.8), t); slip(820, 320 + i * 220, MIXES[0][i], i === n && e ? amber : grey, { size: 44, light: e && i !== n ? 0.4 : 1 }); });
+    if (e) ring(820, 320 + n * 220, 120, amber, e);
+  });
+});
+
+// 3 · Examples, tests first, and an interview.
+shot(c('right'), 'examples', t => {
+  const tst = t > c('tests');
+  stage(() => {
+    ground();
+    if (!tst) IN.forEach((s, i) => { const k = pop(t, c('right') + 0.4 + i * 0.5); slip(270, 260 + i * 200, s, white, { size: 44, k }); if (k > 0.5) { dotted(450, 260 + i * 200, 600, 260 + i * 200, tone(white, 0.8), t); slip(800, 260 + i * 200, GOOD, green, { size: 44 }); } });
+    else {
+      const pass = t < c('fail') ? 0 : t < c('green') ? 2 : 2 + Math.min(4, Math.floor((t - c('green')) * 2.2));
+      tests(315, 300, 6, pass, t);
+      slip(540, 140, 'tests primero', amber, { size: 50, k: pop(t, c('tests')) });
+      slip(540, 470, 'null → ""', amber, { size: 44, k: pop(t, W('tests', 9)) });
+      if (t > c('fail') && t < c('green')) fly(t, c('fail') + 0.3, 0.8, [600, 300], [800, 700], (a, b) => sheet(a, b, 0.6, 3, { marks: { 0: red } }), { arc: 100, stay: true });
+      claude(800, 760, 90, t, { talk: t > c('green') ? 0.8 : 0.2 });
+    }
+  });
+});
+shot(c('new'), 'the interview', t => {
+  const iv = t > c('interview'), f = ease(t, c('found'), 0.4);
+  stage(() => {
+    ground();
+    you(230, 960, 1.15, t, { mood: iv ? 0.5 : -0.2 });
+    if (!iv) ask(230, 270, 140, amber);
+    claude(800, 300, 110, t, { talk: iv ? 1 : 0.1 });
+    if (iv) ['¿Y la caché?', '¿Y si falla?'].forEach((q, i) => bubble(720, 500 + i * 150, [q], 820, { k: pop(t, c('interview') + 0.3 + i * 0.6), size: 42, color: cyan }));
+    if (f > 0.01) sparks(720, 580, t, c('found'), cyan, 34);
+  });
+});
+
+// 4 · The tip: tangled together, apart one by one.
+tipShot(c('tip'), 'the tip', t => {
+  const a = pop(t, c('tangled')), b = pop(t, c('apart')), dim = 1 - 0.5 * clamp(b);
+  if (a > 0.01) { ropes(290, 640, 1.1 * a, true, dim); envelope(290, 850, 1.1 * a); }
+  if (b > 0.01) { ropes(800, 640, 1.1 * b, false); envelope(720, 850, 0.8 * b); envelope(880, 850, 0.8 * b); }
+});
+
+// 5 · The traps.
+shot(c('traps'), 'three doors', (t, a) => stage(() => doors(t, a, 'ABC')));
+shot(c('t1'), 'A · again in words', t => {
+  const bad = ease(t, c('x1'), 0.4);
+  stage(() => {
+    ground();
+    for (let i = 0; i < 4; i++) sheet(220 + i * 40, 540 - i * 30, 1.2, 5, { light: 1 - i * 0.15 });
+    pencil(480, 430 + Math.sin(t * 12) * 20, 1);
+    if (bad) MIXES[2].forEach((m, i) => slip(800, 320 + i * 150, m, red, { size: 44, k: pop(t, c('x1') + i * 0.2) }));
+  });
+});
+shot(c('t2'), 'B · one by one', t => {
+  const n = Math.floor((t - c('t2')) * 1.6) % 2, bad = ease(t, c('x2'), 0.4);
+  stage(() => {
+    ground();
+    ropes(540, 450, 2.2, true);
+    robot(540, 960, 1, t, { arms: Math.abs(Math.sin(t * 6)) });
+    [[300, amber], [780, cyan]].forEach(([x, color], i) => { if (bad) { if (i === n) tick(x, 700, 1.2, green); else nope(x, 700, 1.2); } else slip(x, 700, i ? 'arreglo 2' : 'arreglo 1', color, { size: 40, light: i === n ? 1 : 0.4 }); });
+  });
+});
+shot(c('t3'), 'C · straight into code', t => {
+  const bad = ease(t, c('x3'), 0.4);
+  stage(() => {
+    ground();
+    you(230, 960, 1.1, t, { mood: bad ? -0.2 : 0.6 });
+    sheet(700, 450, 1.6, Math.floor(prog(t, c('t3'), c('x3')) * 6.9), { marks: bad ? { 2: red, 4: red } : {} });
+    if (bad) { claude(900, 820, 70, t, { talk: 1 }); bubble(700, 750, ['¿Puedo preguntar?'], 860, { k: pop(t, W('x3', 1)), size: 38, color: cyan }); }
+  });
+});
+
+// 6 · Show it.
+shot(c('final'), 'show it', t => {
+  const p = ease(t, c('last'), 0.5);
+  stage(() => {
+    ground();
+    if (p < 0.5) { sheet(540, 500, 1.6, 6, { light: 1 - p }); return; }
+    IN.forEach((s, i) => { slip(280, 260 + i * 170, s, white, { size: 40 }); dotted(450, 260 + i * 170, 600, 260 + i * 170, tone(white, 0.8), t); slip(800, 260 + i * 170, GOOD, green, { size: 40 }); });
+  });
+  if (t > W('last', 0)) { g.fillStyle = '#000'; g.fillRect(0, 1050, 1080, 215); }
+  dotText('entrada → salida', 540, 1150, 960, t, W('last', 0) + 0.4, { color: green });
+});
+tip(c('hint'), c('right') - 0.1);
+tip(c('tip'), c('traps') - 0.1);
+trap(c('t1'), c('x1') - 0.22, c('t2') - 0.1);
+trap(c('t2'), c('x2') - 0.22, c('t3') - 0.1);
+trap(c('t3'), c('x3') - 0.22, c('final') - 0.1);
+setEnding(c('final'), window.TIMING.lastWordEnd + 2.4 - c('final'), 0.6, 0.5);
+ready();
+</script>
