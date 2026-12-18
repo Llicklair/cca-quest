@@ -1,11 +1,11 @@
 """The narration of a clip with Kokoro: free, runs on this computer, and its Apache 2.0 licence allows publishing it.
 
-    python videos/voice.py 1.1 [voice]        af_bella in English, Alex and Nicola mixed in Spanish ("lang": "es" in
+    python videos/voice.py 1.1-en [voice]     af_bella in English, Alex and Nicola mixed in Spanish ("lang": "es" in
                                              project.json); two voices with a comma are a mix of both
 
 project.json may have "say": how to spell a word so the voice reads it well ({"Claude": "Clod"}).
 
-Writes audio/voice-lead.wav and timing/words-lead.json in videos/<ts>/; render again and every scene re-times.
+Writes audio/voice-lead.wav and timing/words-lead.json in videos/<ts>-<lang>/; render again and every scene re-times.
 Needs Python 3.10-3.12 and: pip install kokoro==0.9.4 soundfile
 (the first run downloads the model, about 330 MB).
 """

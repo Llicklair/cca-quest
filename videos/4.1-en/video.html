@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>4.1</title>
+<link rel="stylesheet" href="../lib/dots.css">
+<div id="set"></div>
+<canvas id="bg" width="1080" height="1920"></canvas>
+<div id="stage"></div>
+<div id="caps"></div><div id="flash"></div><div id="fade"></div>
+<script src="timing.js"></script>
+<script src="../studio/engine.js"></script>
+<script src="../lib/dots.js"></script>
+<script>
+// The code under review: a page of code.
+const code = (x, y, s, marks = {}, light = 1) => sheet(x, y, s, 6, { marks, light });
+// A switch for one category of findings. on: 1 on … 0 off.
+function toggle(x, y, s, on, label0) {
+  solid(block(x - 110 * s, y - 50 * s, 220 * s, 100 * s, 50 * s), on > 0.5 ? green : grey, x, y, 140 * s, { hi: 0.4 + 0.5 * on, lo: 0.3 });
+  solid(circle(x + lerp(-58, 58, on) * s, y, 40 * s), white, x, y, 60 * s, { lo: 0.6 });
+  if (label0) slip(x, y - 110 * s, label0, amber, { size: 36 * s });
+}
+const NOISE = [['space', 820, 230], ['comment', 820, 350], ['name', 820, 470], ['style', 200, 260], ['tabs', 200, 400], ['comma', 820, 590], ['style', 200, 540], ['order', 200, 680]];
+
+// 1 · Notes on everything; nobody reads them, not even the real bug.
+shot(0, 'noise', t => {
+  const n = t < c('notes') ? 0 : t < c('style') ? 1 : t < c('more') ? 2 : 3 + Math.floor(prog(t, c('more') + 0.6, c('ignore')) * 5);
+  const away = ease(t, c('ignore'), 0.6), bugK = pop(t, c('bug'));
+  stage(() => {
+    ground();
+    code(510, 500, 1.75, { 1: amber, 3: amber, 4: red });
+    robot(120, 960, 0.6, t, { arms: 0.4 });
+    person(960, 960, 0.55, t, { color: cyan, phone: away > 0.5, mood: -0.4 * away, light: 1 - 0.3 * away });
+    NOISE.slice(0, n).forEach(([w, x, y], i) => slip(x, y, w, i < 3 ? amber : grey, { size: 34, k: pop(t, i === 0 ? c('notes') : i === 1 ? c('style') : i === 2 ? c('more') : c('more') + 0.6 + (i - 3) * 0.35), light: 1 - 0.5 * away, rot: (i % 2 ? 1 : -1) * 0.06 }));
+    if (bugK > 0.01) { slip(520, 830, 'bug', red, { size: 48, k: bugK, light: 1 - 0.4 * ease(t, c('bug') + 1, 0.6) }); ring(520, 830, 90, red, bugK * (1 - 0.5 * ease(t, c('bug') + 1, 0.6))); }
+  });
+}, { hard: true });
+
+// 2 · "Be careful" says nothing about what to look for.
+shot(c('why'), 'be careful', t => {
+  const lost = ease(t, c('vague'), 0.5), r = Math.sin(t * 2.3) * 220 * lost;
+  stage(() => {
+    ground();
+    sign(540, 330, ['be careful', 'only if sure'], { s: 1.15, color: white });
+    robot(540, 960, 0.9, t, { arms: 0.3 });
+    if (lost > 0.01) { lens(540 + r, 640, 0.8, cyan, lost); ask(250, 560, 120, red, lost); ask(840, 560, 120, red, lost); }
+  });
+});
+
+// 3 · A list: report this, ignore that.
+shot(c('right'), 'what to report', t => {
+  stage(() => {
+    ground();
+    slip(290, 180, 'report', green, { size: 48, k: pop(t, c('report')) });
+    slip(290, 320, 'bugs', red, { size: 40, k: pop(t, c('report') + 0.5) });
+    slip(290, 430, 'security', red, { size: 40, k: pop(t, c('report') + 0.9) });
+    slip(790, 180, 'ignore', grey, { size: 48, k: pop(t, c('skip')) });
+    slip(790, 320, 'minor style', grey, { size: 40, k: pop(t, c('skip') + 0.5), light: 0.7 });
+    slip(790, 430, 'local habits', grey, { size: 40, k: pop(t, c('skip') + 1.1), light: 0.7 });
+    robot(540, 960, 0.8, t, { arms: 0.5 });
+    if (t > c('report') + 0.5) tick(160, 320, 0.7, green, pop(t, c('report') + 0.7));
+  });
+});
+shot(c('levels'), 'one example per level', t => {
+  stage(() => {
+    ground();
+    [['critical', red, { 2: red }], ['high', amber, { 3: amber }], ['minor', grey, { 4: grey }]].forEach(([w, col, m], i) => {
+      const k = pop(t, c('levels') + 0.6 + i * 0.5), x = 200 + i * 340;
+      if (k < 0.01) return;
+      slip(x, 230, w, col, { size: 42, k });
+      code(x, 560, 1.3 * k, m);
+    });
+  });
+});
+shot(c('off'), 'switch it off', t => {
+  const off = ease(t, c('pause'), 0.5);
+  stage(() => {
+    ground();
+    toggle(540, 520, 1.6, 1 - off, 'comments');
+    const n = Math.round(6 * (1 - off));
+    for (let i = 0; i < n; i++) slip(200 + (i % 3) * 340, 760 + (i / 3 | 0) * 90, 'comment', grey, { size: 30, light: 0.6, rot: (i % 2 ? 1 : -1) * 0.08 });
+    toggle(300, 260, 0.8, 1, null); slip(300, 170, 'bugs', red, { size: 30 });
+    toggle(780, 260, 0.8, 1, null); slip(780, 170, 'security', red, { size: 30 });
+  });
+});
+
+// 4 · The tip: concrete categories.
+tipShot(c('tip'), 'the tip', t => {
+  slip(540, 470, 'false positives?', red, { size: 56, k: pop(t, c('q')) });
+  slip(540, 640, 'specific categories', green, { size: 56, k: pop(t, c('ans')) });
+  if (t > c('ans') + 0.8) [0, 1, 2].forEach(i => slip(330 + i * 210, 790, ['bugs', 'security', '…'][i], white, { size: 34, k: pop(t, c('ans') + 0.8 + i * 0.25) }));
+});
+
+// 5 · The traps.
+shot(c('traps'), 'three doors', (t, a) => stage(() => doors(t, a, 'ABC')));
+shot(c('t1'), 'A · only what is clear', t => {
+  const bad = ease(t, c('x1'), 0.4);
+  stage(() => {
+    ground();
+    sign(540, 300, ['only what', 'is very clear'], { s: 1.1, color: white, light: 1 - 0.5 * bad });
+    if (bad) nope(540, 300, 2 * bad);
+    slip(320, 600, 'report', green, { size: 48, k: pop(t, W('x1', 7)) });
+    slip(760, 600, 'ignore', grey, { size: 48, k: pop(t, W('x1', 11)) });
+    robot(540, 960, 0.7, t);
+  });
+});
+shot(c('t2'), 'B · the noisy one left on', t => {
+  const drag = ease(t, c('x2'), 0.8);
+  stage(() => {
+    ground();
+    toggle(540, 260, 1.1, 1, 'comments');
+    for (let i = 0; i < 8; i++) slip(120 + (i * 131) % 860, 420 + (i % 3) * 60, 'comment', grey, { size: 26, light: 0.6, rot: (i % 2 ? 1 : -1) * 0.1 });
+    slip(320, 700, 'bugs', red, { size: 44, light: 1 - 0.7 * drag });
+    slip(760, 700, 'security', red, { size: 44, light: 1 - 0.7 * drag });
+    person(540, 980, 0.5, t, { color: cyan, mood: -drag, phone: drag > 0.5 });
+  });
+});
+shot(c('t3'), 'C · severity in words', t => {
+  const split = ease(t, c('t3') + 0.6, 0.8), bad = ease(t, c('x3'), 0.4);
+  stage(() => {
+    ground();
+    code(540, 330, 1.2, { 2: red });
+    fly(t, c('t3') + 0.6, 0.8, [540, 330], [240, 650], (a, b) => slip(a, b, 'critical', red, { size: 40 }), { arc: 80, stay: true });
+    fly(t, c('t3') + 0.6, 0.8, [540, 330], [840, 650], (a, b) => slip(a, b, 'minor', grey, { size: 40 }), { arc: 80, stay: true });
+    if (split > 0.9) { robot(240, 960, 0.55, t); robot(840, 960, 0.55, t, { dir: -1, color: cyan }); }
+    if (bad) ask(540, 700, 140, red, bad);
+  });
+});
+
+// 6 · Tell it what to look for.
+shot(c('final'), 'only what matters', t => {
+  const p = ease(t, c('last'), 0.5);
+  stage(() => {
+    ground();
+    code(460, 480, 1.9, { 4: red });
+    slip(800, 560, 'bug', red, { size: 50, k: p });
+    person(880, 960, 0.5, t, { color: cyan, phone: false, mood: 0.6 * p });
+  });
+  if (t > W('last', 0)) { g.fillStyle = '#000'; g.fillRect(0, 1050, 1080, 215); }
+  dotText('bugs + security', 540, 1150, 900, t, W('last', 0) + 0.3, { color: green });
+});
+tip(c('hint'), c('right') - 0.1);
+tip(c('tip'), c('traps') - 0.1);
+trap(c('t1'), c('x1') - 0.22, c('t2') - 0.1);
+trap(c('t2'), c('x2') - 0.22, c('t3') - 0.1);
+trap(c('t3'), c('x3') - 0.22, c('final') - 0.1);
+setEnding(c('final'), window.TIMING.lastWordEnd + 2.4 - c('final'), 0.6, 0.5);
+ready();
+</script>

@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>2.3</title>
+<link rel="stylesheet" href="../lib/dots.css">
+<div id="set"></div>
+<canvas id="bg" width="1080" height="1920"></canvas>
+<div id="stage"></div>
+<div id="caps"></div><div id="flash"></div><div id="fade"></div>
+<script src="timing.js"></script>
+<script src="../studio/engine.js"></script>
+<script src="../lib/dots.js"></script>
+<script>
+function screw(x, y, s, { turn = 0, bent = 0, light = 1 } = {}) {
+  at(x, y, s, () => {
+    o.rotate(bent * 0.7);
+    line([[0, 0], [0, 120]], 34, tone(grey, 0.8 * light));
+    for (let i = 0; i < 4; i++) line([[-24, 34 + i * 24 + (turn * 12) % 24], [24, 22 + i * 24 + (turn * 12) % 24]], 9, '#000');
+    solid(() => o.ellipse(0, -8, 70, 30, 0, 0, 7), white, -10, -14, 70, { hi: light });
+    line([[-40 * Math.cos(turn), -8], [40 * Math.cos(turn), -8]], 12, '#000');
+  });
+}
+const driver = (x, y, s, k = 1) => { line([[x, y - 30 * s], [x, y + 90 * s]], 16 * s, tone(white, 0.9 * k)); solid(block(x - 26 * s, y - 130 * s, 52 * s, 110 * s, 18 * s), red, x - 8, y - 90 * s, 70 * s, { hi: k }); };
+const saw = (x, y, s, k = 1) => { solid(() => { o.moveTo(x - 80 * s, y - 20 * s); o.lineTo(x + 60 * s, y - 34 * s); o.lineTo(x + 60 * s, y + 24 * s); for (let i = 0; i < 7; i++) { o.lineTo(x + (50 - i * 20) * s, y + 8 * s); o.lineTo(x + (40 - i * 20) * s, y + 26 * s); } o.closePath(); }, white, x, y, 100 * s, { hi: 0.9 * k }); solid(block(x + 56 * s, y - 40 * s, 50 * s, 70 * s, 14), amber, x + 80 * s, y, 50 * s, { hi: k }); };
+const TOOLS = [(x, y, s, k) => hammer(x, y, s * 0.8, 0.3, k), (x, y, s, k) => lens(x - 20 * s, y - 20 * s, s * 0.8, cyan, k), (x, y, s, k) => pencil(x, y, s * 0.8, amber, k), (x, y, s, k) => saw(x, y, s * 0.8, k), (x, y, s, k) => doorKey(x - 14 * s, y, s * 0.8, pink, k), (x, y, s, k) => driver(x, y, s * 0.8, k)];
+const RING18 = Array.from({ length: 18 }, (_, i) => i);
+// The lever: tool_choice. pos: 0 auto, 1 any, 2 forced.
+const COLS = [green, amber, red], NAMES = ['auto', 'any', 'forced'];
+function lever(x, y, s, pos) {
+  at(x, y, s, () => {
+    solid(block(-330, 0, 660, 90, 24), grey, -80, 20, 420, { hi: 0.7 });
+    for (let i = 0; i < 3; i++) solid(circle(-220 + i * 220, 45, 24), COLS[i], -220 + i * 220, 45, 26, { hi: Math.abs(pos - i) < 0.4 ? 1 : 0.3 });
+    const a = (pos - 1) * 0.75;
+    line([[0, 10], [Math.sin(a) * 250, 10 - Math.cos(a) * 250]], 30, white);
+    solid(circle(Math.sin(a) * 270, 10 - Math.cos(a) * 270, 48), COLS[Math.round(pos)], Math.sin(a) * 270, -Math.cos(a) * 270, 52);
+  });
+}
+
+// 1 · One screw, eighteen tools, a hammer.
+shot(0, 'the screw', t => {
+  const belt = ease(t, c('belt'), 0.5), eye = t > c('look2') ? 12 : t > c('look') ? 4 : -1;
+  stage(() => {
+    ground();
+    screw(850, 840, 1.1);
+    if (belt) RING18.forEach(i => {
+      const k = ease(t, c('belt') + i * 0.07, 0.3, E.back), a = -Math.PI / 2 + i / 18 * 6.283 + t * 0.12, me = i === eye;
+      if (k > 0.01) TOOLS[i % 6](430 + Math.cos(a) * 350, 520 + Math.sin(a) * 370, (me ? 1 : 0.62) * k, eye < 0 || me ? 1 : 0.4);
+    });
+    robot(430, 800, 0.95, t, { dir: t > c('look2') ? -1 : 1, arms: belt * 0.3 });
+    if (eye >= 0) ask(430, 320, 110, white);
+  });
+}, { hard: true });
+shot(c('pick'), 'the hammer', t => {
+  const hit = c('crash') + 0.05, up = ease(t, c('pick') + 0.6, 0.5), down = ease(t, hit - 0.12, 0.12, E.in);
+  stage(() => {
+    ground();
+    robot(330, 960, 1.25, t, { arms: up * (1 - down) });
+    hammer(lerp(520, 690, down), lerp(430, 700, down), 1.9, lerp(-0.4, 1.35, down));
+    screw(790, 840, 1.3, { bent: down });
+    sparks(790, 800, t, hit, amber, 40);
+    if (t > hit) ring(790, 820, 90 + (t - hit) * 420, red, Math.max(0, 1 - (t - hit) * 1.6), 16);
+  });
+});
+
+// 2 · Too much to choose from.
+shot(c('why'), 'too many', t => {
+  const five = ease(t, W('more', 8), 0.6), role = ease(t, c('role'), 0.5);
+  stage(() => {
+    ground();
+    RING18.forEach(i => {
+      const keep = i < 4, x = 130 + (i % 6) * 164, y = 120 + (i / 6 | 0) * 150, fall = keep ? 0 : five * (900 + i * 40);
+      if (y + fall < 1200) TOOLS[i % 6](lerp(x, keep ? 220 + i * 210 : x, five), lerp(y, keep ? 260 : y, five) + fall, lerp(0.75, keep ? 1.15 : 0.75, five), keep && role && i > 1 ? 1 - 0.75 * role : 1);
+    });
+    if (role) [2, 3].forEach(i => nope(220 + i * 210, 260, 1.5 * ease(t, c('role') + (i - 2) * 0.3, 0.3, E.back)));
+    robot(540, 960, 1.05, t, { dir: Math.sin(t * (five ? 2 : 8)) > 0 ? 1 : -1, arms: five * (1 - role) });
+    if (!five) { ask(330, 620, 130, red); ask(750, 620, 130, red); }
+  });
+});
+
+// 3 · To each their own; then the lever.
+shot(c('team'), 'shared out', t => {
+  const a = pop(t, c('a1')), b = pop(t, c('a2')), f = pop(t, W('fact', 7));
+  stage(() => {
+    ground();
+    robot(290, 960, 1.15, t, { color: cyan, dir: 1, arms: clamp(a) * 0.6, light: t > c('a2') ? 0.6 : 1 });
+    robot(790, 960, 1.15, t, { color: amber, dir: -1, arms: clamp(b) * 0.6, light: b > 0.01 ? 1 : 0.6 });
+    if (a > 0.01) lens(260, 250, 1.6 * a, cyan, t > c('a2') ? 0.6 : 1);
+    if (b > 0.01) pencil(760, 260, 1.5 * b);
+    if (f > 0.01) { lens(935, 330, 0.65 * f, green); ring(955, 350, 98, green, 0.5 * clamp(f), 8); }
+    slip(920, 480, 'verify_fact', green, { size: 34, k: f });
+  });
+});
+shot(c('choice'), 'the lever', t => {
+  const sw = ease(t, c('switch'), 0.5, E.back), pos = t < c('any') ? lerp(1, 0, ease(t, c('auto'), 0.35, E.back)) : t < c('force') ? ease(t, c('any'), 0.35, E.back) : 1 + ease(t, c('force'), 0.35, E.back);
+  const mode = t > c('force') ? 2 : t > c('any') ? 1 : t > c('auto') ? 0 : -1, at0 = mode < 0 ? 0 : c(['auto', 'any', 'force'][mode]);
+  const alt = Math.floor((t - at0) * 2.2);
+  stage(() => {
+    ground();
+    if (mode < 0) { robot(540, sw > 0.01 ? 470 : 960, sw > 0.01 ? 0.75 : 1.1, t, { arms: 0.3 }); if (sw <= 0.01) ask(540, 330, 150, amber); }
+    else {
+      robot(250, 520, 0.9, t, { arms: 0.3 });
+      const speak = mode === 0 && alt % 2, pick = mode === 2 ? 5 : mode === 1 ? [1, 0, 2, 3][alt % 4] : 1;
+      if (speak) bubble(640, 190, ['Hi,', 'let me tell you...'], 500, { size: 48 });
+      [0, 1, 2, 3, 5].forEach((k, i) => TOOLS[k](450 + i * 125, 400, 0.85, !speak && k === pick ? 1 : 0.22));
+      if (!speak) ring(450 + [0, 1, 2, 3, 5].indexOf(pick) * 125, 400, 82, COLS[mode], 1);
+    }
+    if (sw > 0.01) lever(540, 930, 0.92 * sw, pos);
+    slip(540, 1010 + 20, mode < 0 ? 'tool_choice' : NAMES[mode], mode < 0 ? cyan : COLS[mode], { size: 56, k: mode < 0 ? pop(t, W('switch', 2)) : pop(t, at0) });
+  });
+});
+
+// 4 · The tip.
+tipShot(c('tip'), 'the tip', t => {
+  const a = pop(t, c('sure')), b = pop(t, c('order')), no1 = pop(t, W('sure', 8)), no2 = pop(t, W('order', 7)), f = pop(t, W('order', 11));
+  slip(230, 520, 'auto', green, { size: 60, k: a }); slip(540, 520, 'any', amber, { size: 60, k: b }); slip(850, 520, 'forced', red, { size: 54, k: f });
+  if (no1 > 0.01) nope(230, 680, 1.8 * no1); if (no2 > 0.01) nope(540, 680, 1.8 * no2); if (f > 0.01) tick(850, 680, 1.8 * f, green);
+  robot(540, 1010, 0.62, t, { arms: clamp(f) });
+});
+
+// 5 · The traps.
+shot(c('traps'), 'three doors', (t, a) => stage(() => doors(t, a, 'ABC')));
+shot(c('t1'), 'A · everything for everyone', t => {
+  const bad = ease(t, c('x1'), 0.4), n = Math.floor(prog(t, c('t1') + 0.2, c('x1')) * 6.9);
+  stage(() => {
+    ground();
+    [cyan, green, amber].forEach((color, i) => {
+      const x = 190 + i * 350;
+      robot(x, 960, 0.9, t, { color, dir: Math.sin(t * 5 + i * 2) > 0 ? 1 : -1, light: 1 - 0.3 * bad });
+      for (let k = 0; k < n; k++) TOOLS[k](x - 70 + (k % 2) * 140, 480 - (k >> 1) * 150, 0.72, 1 - 0.5 * bad);
+      if (bad) ask(x, 330, 170, red, ease(t, c('x1') + i * 0.2, 0.2));
+    });
+  });
+});
+shot(c('t2'), 'B · the writer searches', t => {
+  const bad = ease(t, c('x2'), 0.4), x = bad ? 620 + Math.sin(t * 3) * 260 : 620;
+  stage(() => {
+    ground();
+    sheet(220, 560, 1.7, bad ? 2 : 1 + Math.floor(prog(t, c('t2'), c('x2')) * 1.9), { light: 1 - 0.3 * bad });
+    robot(x, 960, 1.05, t, { color: amber, walk: bad, dir: bad ? (Math.cos(t * 3) > 0 ? 1 : -1) : -1 });
+    if (bad) { for (let i = 0; i < 3; i++) lens(x - 160 + i * 130, 330 - (i % 2) * 90, 0.9); pencil(230, 890, 1, amber, 0.5); zzz(330, 800, t, 0.8); }
+    else { pencil(430, 560 + Math.sin(t * 9) * 16, 1); for (let i = 0; i < 3; i++) lens(700 + i * 110, 250 - (i % 2) * 70, 0.8 * ease(t, W('t2', 5) + i * 0.2, 0.3, E.back)); }
+  });
+});
+shot(c('t3'), 'C · any', t => {
+  const bad = ease(t, W('x3', 4), 0.4), spin = t < c('x3') ? Math.floor(t * 7) % 5 : 3;
+  stage(() => {
+    ground();
+    [0, 1, 2, 3, 5].forEach((k, i) => { const x = 140 + i * 200; TOOLS[k](x, 300, 1.1, i === spin ? 1 : 0.28); if (i === spin) ring(x, 300, 110, bad ? red : amber, 1); });
+    if (bad) { const x = 940; driver(x, 300, 0.88); dotted(x, 520, x, 420, green, t); }
+    robot(540, 960, 1.05, t, { arms: t > c('x3') && !bad ? 1 : 0.2, dir: 1 });
+    slip(540, 1015, 'any', amber, { size: 54 });
+  });
+});
+
+// 6 · Is it part of the job?
+shot(c('final'), 'the trade', t => {
+  const p = ease(t, c('last'), 0.6, E.inOut);
+  stage(() => {
+    ground();
+    robot(330, 960, 1.15, t, { color: cyan, dir: 1, arms: p * 0.4 });
+    lens(290, 240, 1.4, cyan);
+    const x = lerp(760, 820, p);
+    hammer(x, 500 + Math.sin(t * 3) * 12, 1.5, 0.3, 1 - 0.5 * p);
+    if (p > 0.5) nope(x, 490, 2.4 * ease(t, W('last', 4), 0.3, E.back)); else ask(x, 260, 130, amber);
+  });
+  if (t > W('last', 5)) { g.fillStyle = '#000'; g.fillRect(0, 1050, 1080, 215); }
+  dotText('tool_choice', 540, 1150, 920, t, W('last', 5), { color: cyan });
+});
+tip(c('hint'), c('team') - 0.1);
+tip(c('tip'), c('traps') - 0.1);
+trap(c('t1'), c('x1') - 0.22, c('t2') - 0.1);
+trap(c('t2'), c('x2') - 0.22, c('t3') - 0.1);
+trap(c('t3'), c('x3') - 0.22, c('final') - 0.1);
+setEnding(c('final'), window.TIMING.lastWordEnd + 2.4 - c('final'), 0.6, 0.5);
+ready();
+</script>

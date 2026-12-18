@@ -1,0 +1,24 @@
+{
+  "title": "1.1 · Bucles agénticos guiados por stop_reason",
+  "style": "dots",
+  "fps": 30,
+  "width": 1080,
+  "height": 1920,
+  "timing": {
+    "lead": 0.3,
+    "gap_sentence": 0.22,
+    "gap_paragraph": 0.45,
+    "gap_section": 0.7
+  },
+  "lang": "es",
+  "say": {
+    "Claude": "Clod",
+    "CLAUDE": "Clod",
+    "tool_use": "tul iús",
+    "end_turn": "end tern",
+    "stop_reason": "stop rízon",
+    "max_tokens": "max tókens",
+    "tool": "tul",
+    "use": "iús"
+  }
+}

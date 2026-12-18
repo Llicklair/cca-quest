@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>2.2</title>
+<link rel="stylesheet" href="../lib/dots.css">
+<div id="set"></div>
+<canvas id="bg" width="1080" height="1920"></canvas>
+<div id="stage"></div>
+<div id="caps"></div><div id="flash"></div><div id="fade"></div>
+<script src="timing.js"></script>
+<script src="../studio/engine.js"></script>
+<script src="../lib/dots.js"></script>
+<script>
+const leo = (x, y, s, t, opt) => person(x, y, s, t, { color: amber, phone: false, ...opt });
+// The messenger: the tool the agent sends. It carries a satchel.
+function courier(x, y, s, t, opt = {}) {
+  robot(x, y, s, t, { color: pink, ...opt });
+  const k = opt.light ?? 1, d = opt.dir ?? 1;
+  line([[x - 60 * s * d, y - 240 * s], [x + 50 * s * d, y - 130 * s]], 14 * s, tone(amber, k)); solid(block(x + (d > 0 ? 20 : -90) * s, y - 150 * s, 70 * s, 56 * s, 10), amber, x + 40 * s * d, y - 120 * s, 60 * s, { hi: k });
+}
+// What each reason looks like.
+const REASONS = [
+  ['r1', amber, (x, y, s) => { ring(x, y, 62 * s, amber, 1, 14 * s); line([[x, y - 34 * s], [x, y], [x + 26 * s, y + 14 * s]], 12 * s, white); }],
+  ['r2', cyan, (x, y, s) => doorKey(x - 12 * s, y, 1 * s, cyan)],
+  ['r3', red, (x, y, s) => { ring(x, y, 62 * s, red, 1, 16 * s); line([[x - 34 * s, y], [x + 34 * s, y]], 20 * s, white); }],
+  ['r4', pink, (x, y, s) => { solid(block(x - 48 * s, y - 14 * s, 96 * s, 74 * s, 12), pink, x, y + 20 * s, 70 * s); o.strokeStyle = pink; o.lineWidth = 15 * s; o.beginPath(); o.arc(x, y - 16 * s, 32 * s, Math.PI, 0); o.stroke(); }],
+];
+
+// 1 · Something failed. Again. And again.
+shot(0, 'Leo asks', t => stage(() => {
+  ground();
+  leo(290, 960, 1.35, t, { mood: -0.2 });
+  robot(800, 960, 1.15, t, { dir: -1 });
+  bubble(340, 200, ['I want my', 'refund'], 300, { k: pop(t, 0.5), size: 50 });
+}), { hard: true });
+shot(c('go'), 'the messenger', t => {
+  const a = c('again'), trip = (w, d) => { const p = prog(t, w, w + d); return p <= 0 || p >= 1 ? null : p; };
+  let x = 330, walk = 0, dir = 1, hit = 0;
+  const run = (w, d) => { const p = trip(w, d); if (p === null) return; walk = 1; dir = p < 0.5 ? 1 : -1; x = lerp(330, 640, p < 0.5 ? p * 2 : 2 - p * 2); hit = Math.abs(p - 0.5) < 0.12 ? 1 : 0; };
+  run(c('go') + 0.4, c('back') - c('go') + 0.4);
+  if (t > a) { run(a, c('again2') - a); run(c('again2'), c('again3') - c('again2')); run(c('again3'), c('tired') - c('again3')); }
+  const tired = ease(t, c('tired'), 0.4);
+  stage(() => {
+    ground();
+    vault(870, 960, 1.05, t, {});
+    if (hit) ring(700, 740, 120, red, 0.9, 16);
+    robot(120, 960, 0.85, t, { dir: 1 });
+    courier(x, 960, 0.8, t, { walk, dir, light: 1 - 0.4 * tired, eyes: 1 - 0.7 * tired });
+    bubble(380, 300, ['Something', 'went wrong'], 340, { k: pop(t, W('back', 7)) * (1 - ease(t, a - 0.1, 0.1)), size: 54 });
+    if (t > a) over(() => label('×' + (t > c('again3') ? 4 : t > c('again2') ? 3 : 2), 540, 200, { size: 130, color: red }));
+    if (tired) [0, 1, 2].forEach(i => ask(760 + i * 110, 330 - (i % 2) * 60, 110, red, ease(t, c('tired') + i * 0.2, 0.2)));
+  });
+});
+
+// 2 · The note says nothing.
+shot(c('why'), 'an empty note', t => {
+  const n = ease(t, c('note'), 0.5, E.back), w = ease(t, c('hint'), 0.6);
+  stage(() => {
+    ground();
+    courier(250, 960, 1.15, t, { dir: 1, arms: 0.3, light: 1 - 0.4 * n });
+    sheet(700, 520, lerp(0.8, 2.5, n), 0, { light: 0.95 });
+    if (n > 0.5 && !w) ask(700, 520, 260, red, n);
+    if (w) for (let i = 0; i < 5; i++) { const k = ease(t, c('hint') + i * 0.18, 0.3); if (k) line([[545, 320 + i * 95], [545 + (300 - (i * 47) % 90) * k, 320 + i * 95]], 26, '#000'); }
+  });
+});
+
+// 3 · Four reasons, and what to do with each.
+shot(c('four'), 'four reasons', t => {
+  const DO = ['wait', 'fix', 'explain', 'escalate'];
+  stage(() => REASONS.forEach(([k, color, draw], i) => {
+    const x = 290 + (i % 2) * 500, y = 270 + (i >> 1) * 500, inn = ease(t, c('four') + 0.3 + i * 0.15, 0.4, E.back), on = ease(t, c(k), 0.35), now = on && (i === 3 || t < c(REASONS[i + 1][0]));
+    if (inn < 0.01) return;
+    solid(block(x - 150 * inn, y - 200 * inn, 300 * inn, 380 * inn, 18), grey, x - 40, y - 80, 320, { hi: now ? 0.7 : 0.35 });
+    solid(circle(x + 112, y + 10, 14 * inn), white, x + 112, y + 10, 15, { hi: 0.8 });
+    if (on) { draw(x, y - 50, 1.3 * ease(t, c(k), 0.35, E.back)); slip(x, y + 110, DO[i], color, { size: 50, k: pop(t, W(k, [2, 4, 5, 3][i])), light: now ? 1 : 0.6 }); }
+  }));
+});
+shot(c('now'), 'a full note', t => {
+  const r = walkTo(t, c('now'), 1.1, 1250, 850);
+  stage(() => {
+    ground();
+    courier(r.x, 960, 1, t, { ...r, dir: -1 });
+    robot(170, 960, 0.95, t, { dir: 1, arms: ease(t, c('retry') + 1, 0.3) });
+    if (t > c('now') + 0.8) solid(block(290, 90, 420, 560, 18), white, 440, 280, 520, { hi: 0.95 * ease(t, c('now') + 0.8, 0.3), lo: 0.75 });
+    [['flag', 'isError', red], ['cat', 'errorCategory', amber], ['retry', 'isRetryable', cyan]].forEach(([k, text, color], i) => slip(500, 200 + i * 165, text, color, { size: 44, k: pop(t, c(k) + (i ? 0 : 0.5)) }));
+  });
+});
+shot(c('explain'), 'an explanation', t => stage(() => {
+  ground();
+  leo(290, 960, 1.35, t, { mood: ease(t, c('explain') + 1, 0.5) * 0.7 });
+  robot(810, 960, 1.15, t, { dir: -1, arms: 0.3 });
+  bubble(690, 190, ['Can\'t do it, and', 'here\'s the reason:'], 790, { k: pop(t, c('explain') + 0.3), color: green, size: 44 });
+}));
+
+// 4 · Nothing found is an answer; could not look is an error.
+tipShot(c('tip'), 'the tip', t => {
+  const a = pop(t, c('empty')), b = pop(t, c('cant')), dim = 1 - 0.5 * clamp(b);
+  if (a > 0.01) { folder(280, 800, 1.1 * a, { open: 1, light: dim }); lens(330, 560, 1.1 * a, cyan, dim); }
+  if (t > W('empty', 9)) tick(280, 900, 1.3 * pop(t, W('empty', 9)), green, dim);
+  if (b > 0.01) { folder(800, 800, 1.1 * b, { open: 0 }); line([[660, 640], [940, 800]], 26, red); line([[940, 640], [660, 800]], 26, red); nope(800, 900, 1.2 * pop(t, W('cant', 5))); }
+});
+
+// 5 · The traps.
+shot(c('traps'), 'three doors', (t, a) => stage(() => doors(t, a, 'ABC')));
+shot(c('t1'), 'A · no data', t => {
+  const bad = ease(t, c('x1'), 0.4);
+  stage(() => {
+    ground();
+    folder(780, 960, 1.5, {}); line([[580, 700], [980, 950]], 26, red); line([[980, 700], [580, 950]], 26, red);
+    courier(420, 960, 0.9, t, { dir: -1, light: 1 - 0.4 * bad });
+    robot(140, 960, 0.95, t, { dir: bad ? -1 : 1, eyes: 1 - 0.8 * bad });
+    bubble(440, 260, ['No', 'data'], 430, { k: pop(t, W('t1', 1)), size: 56, color: green, light: 1 - 0.5 * bad });
+    zzz(210, 430, t, bad);
+  });
+});
+shot(c('t2'), 'B · again and again', t => {
+  const n = Math.min(10, 1 + Math.floor(prog(t, c('t2') + 0.2, W('x2', 7)) * 9.99)), j = Math.abs(Math.sin(t * 7)), end = ease(t, W('x2', 5), 0.4);
+  stage(() => {
+    ground();
+    vault(800, 960, 1.2, t, {});
+    courier(250, 960, 0.95, t, { dir: 1, walk: end ? 0 : 1, eyes: 1 - 0.7 * end });
+    doorKey(lerp(430, 520, j * (1 - end)), 700, 1.3, red);
+    over(() => label(`${n}`, 400, 260, { size: 190, color: n > 9 ? red : white }));
+  });
+});
+shot(c('t3'), 'C · everyone stops', t => {
+  const fix = ease(t, c('x3'), 0.4), up = ease(t, c('up'), 0.5);
+  stage(() => {
+    ground();
+    robot(540, 560, 0.75, t, { arms: up * 0.5 });
+    [0, 1, 2].forEach(i => {
+      const x = 190 + i * 350, mine = i === 1;
+      dotted(x, 620, 540, 480, tone(mine ? amber : grey, mine ? 0.3 + 0.7 * up : 0.4), mine && up ? t : 0);
+      courier(x, 980, 0.8, t, { color: [cyan, pink, white][i], walk: !mine && fix ? 1 : 0, light: mine || fix ? 1 : 0.4, eyes: mine || fix ? 1 : 0.1, arms: mine && fix && !up ? Math.abs(Math.sin(t * 9)) : 0 });
+      if (!mine && !fix) nope(x, 560, 1);
+    });
+    if (fix && !up) hammer(680, 640, 0.8, Math.sin(t * 9) * 0.6);
+    fly(t, c('up') + 0.3, 1, [540, 600], [540, 380], (x, y) => sheet(x + 150, y, 0.6, 5), { arc: 0, stay: true });
+  });
+});
+
+// 6 · Let the error say why.
+shot(c('final'), 'why', t => {
+  const p = ease(t, c('last') - 0.1, 0.6, E.inOut);
+  stage(() => {
+    ground();
+    courier(lerp(540, 230, p), 960, 1.15, t, { dir: 1, arms: 0.3 });
+    if (p > 0.01) sheet(700, 480, 2.4 * p, Math.floor(prog(t, c('last') + 0.2, c('last') + 1.3) * 6.9), { marks: { 0: red } });
+    else ask(540, 260, 160);
+  });
+  if (t > W('last', 5)) { g.fillStyle = '#000'; g.fillRect(0, 1050, 1080, 215); }
+  dotText('isError', 540, 1150, 800, t, W('last', 5), { color: cyan });
+});
+tip(c('hint'), c('four') - 0.1);
+tip(c('tip'), c('traps') - 0.1);
+trap(c('t1'), c('x1') - 0.22, c('t2') - 0.1);
+trap(c('t2'), c('x2') - 0.22, c('t3') - 0.1);
+trap(c('t3'), c('x3') - 0.22, c('final') - 0.1);
+setEnding(c('final'), window.TIMING.lastWordEnd + 2.4 - c('final'), 0.6, 0.5);
+ready();
+</script>

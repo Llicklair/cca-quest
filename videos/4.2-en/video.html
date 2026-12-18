@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>4.2</title>
+<link rel="stylesheet" href="../lib/dots.css">
+<div id="set"></div>
+<canvas id="bg" width="1080" height="1920"></canvas>
+<div id="stage"></div>
+<div id="caps"></div><div id="flash"></div><div id="fade"></div>
+<script src="timing.js"></script>
+<script src="../studio/engine.js"></script>
+<script src="../lib/dots.js"></script>
+<script>
+// A paper. biblio: its citations are in a list at the end, not inline.
+function paper(x, y, s, { biblio = false, odd = false, light = 1 } = {}) {
+  sheet(x, y, s, 6, { light, color: odd ? cyan : white, marks: biblio ? { 4: amber, 5: amber } : { 1: amber, 3: amber } });
+}
+// One few-shot example: a paper, an arrow and the output; why: the reason, as a small amber slip.
+function example(x, y, t, when, { biblio, n, why = 0, odd = false, k = 1 } = {}) {
+  const a = pop(t, when);
+  if (a < 0.01) return;
+  paper(x - 250, y, 0.7 * a, { biblio, odd });
+  if (k > 0) line([[x - 150, y], [x + 30, y]], 12, tone(grey, a));
+  slip(x + 170, y, `citations: ${n}`, green, { size: 36, k: a * k });
+  if (why > 0.01) slip(x + 170, y + 70, 'why', amber, { size: 28, k: why });
+}
+
+// 1 · A pipeline reads papers; citations sometimes come back empty; more instructions don't help.
+shot(0, 'empty citations', t => {
+  const second = t > c('null'), pages = (t > c('more') ? 1 : 0) + (t > c('more2') ? 1 : 0);
+  stage(() => {
+    ground();
+    robot(540, 960, 0.85, t, { arms: 0.3 });
+    fly(t, c('hook') + 0.3, 0.8, [160, 300], [540, 560], (a, b) => paper(a, b, 0.8), { arc: 120 });
+    if (second) fly(t, c('null'), 0.8, [160, 300], [540, 560], (a, b) => paper(a, b, 0.8, { biblio: true }), { arc: 120 });
+    paper(160, 300, 0.8, { biblio: second });
+    [['title', green], ['authors', green], ['citations', green]].forEach(([w, col], i) => slip(860, 240 + i * 100, w, col, { size: 34, k: pop(t, W('ok', i)), light: second ? 0.35 : 1 }));
+    if (second) { slip(860, 600, 'citations: null', red, { size: 40, k: pop(t, c('null') + 0.6) }); }
+    for (let i = 0; i < pages; i++) sheet(150 + i * 40, 640 - i * 30, 0.9, 6, { color: grey, light: pop(t, i ? c('more2') : c('more')) });
+    if (t > c('still')) ring(860, 600, 140, red, pop(t, c('still')));
+  });
+}, { hard: true });
+
+// 2 · The empty ones have their citations at the end; telling is not showing.
+shot(c('why'), 'at the end', t => {
+  const w = ease(t, c('words'), 0.5);
+  stage(() => {
+    ground();
+    paper(280, 420, 1.5, { biblio: true });
+    slip(280, 740, 'at the end', amber, { size: 40, k: pop(t, c('why') + 0.5) });
+    paper(800, 420, 1.5, { light: 0.5 + 0.5 * pop(t, c('inline')) });
+    slip(800, 740, 'in the text', amber, { size: 40, k: pop(t, c('inline')) });
+    if (w > 0.01) { sheet(540, 880, 0.8 * w, 6, { color: grey }); ask(280, 160, 120, red, w); }
+  });
+});
+
+// 3 · Two to four examples, each with its reason; then a format it never saw.
+shot(c('right'), 'three cases', t => {
+  const why = ease(t, c('why2'), 0.5);
+  stage(() => {
+    ground();
+    example(560, 250, t, c('ex1'), { n: 3, why });
+    example(560, 530, t, c('ex2'), { biblio: true, n: 12, why: ease(t, c('why2') + 0.4, 0.5) });
+    if (t > c('new')) example(560, 810, t, c('new'), { odd: true, n: 7, k: pop(t, c('gets')) });
+    if (t > c('gets')) tick(950, 810, 0.8, green, pop(t, c('gets') + 0.2));
+  });
+  if (t > c('judge')) over(() => label('judgment', 540, 120, { size: 60, color: amber, alpha: ease(t, c('judge'), 0.5) }));
+});
+
+// 4 · The tip.
+tipShot(c('tip'), 'the tip', t => {
+  slip(540, 470, 'inconsistent? ambiguous?', red, { size: 48, k: pop(t, c('q')) });
+  [0, 1, 2].forEach(i => paper(330 + i * 210, 720, 0.6 * pop(t, c('ans') + i * 0.3), { biblio: i === 1 }));
+  slip(540, 900, '2–4 examples', green, { size: 50, k: pop(t, W('ans', 5)) });
+});
+
+// 5 · The traps.
+shot(c('traps'), 'three doors', (t, a) => stage(() => doors(t, a, 'ABC')));
+shot(c('t1'), 'A · longer instructions', t => {
+  const n = 1 + Math.floor(prog(t, c('t1'), c('x1')) * 3), ex = pop(t, W('x1', 5));
+  stage(() => {
+    ground();
+    for (let i = 0; i < n; i++) sheet(260 + i * 50, 420 + i * 40, 1.2, 6, { color: grey });
+    slip(800, 300, 'citations: null', red, { size: 40, k: pop(t, c('x1')) });
+    if (ex > 0.01) [0, 1, 2].forEach(i => paper(640 + i * 150, 680, 0.55 * ex, { biblio: i === 1 }));
+  });
+});
+shot(c('t2'), 'B · answers without reasons', t => {
+  const bad = ease(t, c('x2'), 0.5);
+  stage(() => {
+    ground();
+    example(560, 260, t, c('t2'), { n: 3 });
+    o.strokeStyle = tone(grey, 0.5); o.lineWidth = 6; o.setLineDash([16, 14]); o.beginPath(); o.roundRect(640, 310, 180, 60, 14); o.stroke(); o.setLineDash([]);
+    if (bad > 0.01) { paper(310, 640, 0.7, { biblio: true }); slip(730, 640, 'citations: 3', red, { size: 36, k: bad }); nope(730, 640, 1.1 * bad); }
+  });
+});
+shot(c('t3'), 'C · a rule that must always hold', t => {
+  const bad = ease(t, c('x3'), 0.4), code = pop(t, W('x3', 5));
+  stage(() => {
+    ground();
+    person(220, 960, 0.6, t, { color: amber, phone: false });
+    coin(560, 760, 60, t);
+    sheet(780, 330, 1.2, 4, { light: 1 - 0.5 * bad });
+    slip(780, 140, 'verify', amber, { size: 40, light: 1 - 0.5 * bad });
+    if (bad) nope(780, 330, 1.6 * bad);
+    slip(780, 620, 'if (!verified) return', green, { size: 34, k: code });
+  });
+});
+
+// 6 · Show it three cases.
+shot(c('final'), 'three cases', t => {
+  const p = ease(t, c('last'), 0.5);
+  stage(() => {
+    ground();
+    [0, 1, 2].forEach(i => { paper(220 + i * 320, 420, 1.1 * pop(t, c('last') + i * 0.25), { biblio: i === 1, odd: i === 2 }); });
+    robot(540, 960, 0.7, t, { arms: p });
+  });
+  if (t > W('last', 0)) { g.fillStyle = '#000'; g.fillRect(0, 1050, 1080, 215); }
+  dotText('few-shot', 540, 1150, 820, t, W('last', 0) + 0.3, { color: cyan });
+});
+tip(c('hint'), c('right') - 0.1);
+tip(c('tip'), c('traps') - 0.1);
+trap(c('t1'), c('x1') - 0.22, c('t2') - 0.1);
+trap(c('t2'), c('x2') - 0.22, c('t3') - 0.1);
+trap(c('t3'), c('x3') - 0.22, c('final') - 0.1);
+setEnding(c('final'), window.TIMING.lastWordEnd + 2.4 - c('final'), 0.6, 0.5);
+ready();
+</script>

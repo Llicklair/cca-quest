@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>1.6</title>
+<link rel="stylesheet" href="../lib/dots.css">
+<div id="set"></div>
+<canvas id="bg" width="1080" height="1920"></canvas>
+<div id="stage"></div>
+<div id="caps"></div><div id="flash"></div><div id="fade"></div>
+<script src="timing.js"></script>
+<script src="../studio/engine.js"></script>
+<script src="../lib/dots.js"></script>
+<script>
+// The fourteen rooms, and how to draw one. lit: 0..1.
+const ROOMS = Array.from({ length: 14 }, (_, i) => [135 + (i % 5) * 202 + (i > 9 ? 101 : 0), 130 + (i / 5 | 0) * 205]);
+function room(x, y, s, lit, color = amber) {
+  solid(block(x - 88 * s, y - 88 * s, 176 * s, 176 * s, 18 * s), color, x, y, 130 * s, { hi: 0.14 + 0.8 * lit, lo: 0.5 });
+  for (let i = 0; i < 4; i++) line([[x - 58 * s + (i % 2) * 22 * s, y + (i * 34 - 50) * s], [x + (20 + (i * 29) % 45) * s, y + (i * 34 - 50) * s]], 11 * s, '#000');
+}
+// A lamp: where the agent is looking.
+const lamp = (x, y, s = 1) => { line([[x, y + 70 * s], [x, y + 10 * s]], 18 * s, grey); solid(() => { o.moveTo(x - 50 * s, y + 10 * s); o.lineTo(x + 50 * s, y + 10 * s); o.lineTo(x + 26 * s, y - 40 * s); o.lineTo(x - 26 * s, y - 40 * s); o.closePath(); }, white, x, y, 60 * s); };
+
+// 1 · Everything at once.
+shot(0, 'fourteen rooms', t => {
+  const all = ease(t, c('once'), 0.6), thin = ease(t, c('dim'), 1);
+  const lit = i => (t < c('once') ? 0.35 * ease(t, 0.3 + i * 0.09, 0.2) : all * (i < 4 ? lerp(0.6, 1, ease(t, c('first'), 0.4)) : lerp(0.6, 0.1 + 0.2 * Math.max(0, 1 - (i - 3) / 5), thin)));
+  stage(() => {
+    beam(540, 900, -Math.PI / 2, 900, 2.6, white, 0.35 * all * (1 - 0.6 * thin));
+    ROOMS.forEach(([x, y], i) => room(x, y, ease(t, 0.2 + i * 0.09, 0.3, E.back), lit(i)));
+    const p = prog(t, c('bug') - 0.2, c('bug') + 2.2);
+    if (p > 0) bug(lerp(1120, -60, p), 545 + Math.sin(t * 6) * 16, 1.1, t, { flip: -1 });
+    robot(540, 1060, 0.72, t, { arms: all * 0.8, dir: Math.sin(t * 3) > 0 ? 1 : -1 });
+  });
+}, { hard: true });
+shot(c('same'), 'the same code', t => stage(() => {
+  ground();
+  room(280, 520, 1.6, 1, cyan); room(800, 520, 1.6, t > c('bad') ? 1 : 0.15, cyan);
+  robot(t > c('bad') ? lerp(320, 760, ease(t, c('bad') - 0.1, 0.5, E.inOut)) : 320, 1020, 0.6, t, { walk: t > c('bad') && t < c('bad') + 0.4 ? 1 : 0 });
+  bubble(290, 200, ['¡Genial!'], 290, { k: pop(t, W('same', 6)), color: green, size: 66 });
+  bubble(790, 200, ['¡Fatal!'], 790, { k: pop(t, c('bad')), color: red, size: 66 });
+}));
+
+// 2 · The lamp.
+shot(c('lamp'), 'the lamp', t => {
+  const w = ease(t, c('wide'), 0.9, E.inOut), big = ease(t, c('window'), 0.9, E.inOut), open = lerp(0.36, 2.7, w), k = lerp(1, 0.22, w);
+  const R = rng(4), h = lerp(330, 500, big);
+  stage(() => {
+    beam(540, 830, -Math.PI / 2, 780, open, amber, k);
+    if (t > c('window')) { o.strokeStyle = tone(cyan, 0.9); o.lineWidth = 14; o.beginPath(); o.roundRect(540 - h, 930 - h * 1.7, h * 2, h * 1.7, 24); o.stroke(); }
+    for (let i = 0; i < 26; i++) {                                  // what there is to see
+      const x = 80 + R() * 920, y = 90 + R() * 560, seen = Math.abs(Math.atan2(x - 540, 830 - y)) < open / 2;
+      solid(block(x - 24, y - 24, 48, 48, 8), white, x, y, 40, { hi: seen ? Math.max(0.2, k) : 0.1, lo: 0.6 });
+    }
+    if (t < c('narrow')) ring(540, 830, 90 + 12 * Math.sin(t * 5), amber, 0.5);
+    lamp(540, 850, 1.3);
+    if (t > c('still')) ring(540, 855, 120 + 10 * Math.sin(t * 7), amber, ease(t, c('still'), 0.3));
+    ground();
+  }, camTo(CAM, { x: 540, y: 700, z: 1.35 }, ease(t, c('still'), 0.6, E.inOut)));
+});
+
+// 3 · One room at a time; then the doors between them; and that is a chain.
+shot(c('chain'), 'one room at a time', t => {
+  const n = t < c('one') ? 0 : t < c('found') ? 1 + Math.min(2, Math.floor((t - c('one')) / 0.75)) : 4, at0 = t < c('one') ? c('chain') : t < c('found') ? c('one') + (n - 1) * 0.75 : c('found');
+  const slide = ease(t, at0, 0.4, E.inOut), x = i => 540 + (i - n + 1 - slide) * 620;
+  stage(() => {
+    ground();
+    beam(540, 900, -Math.PI / 2, 860, 0.95, white, 0.55 * slide);
+    for (let i = Math.max(0, n - 2); i < n + 3; i++) room(x(i), 420, 2.6, i === n ? slide : 0.05);
+    if (n === 4) { const b = ease(t, c('found') + 0.3, 0.3); bug(x(4) + (b < 1 ? Math.sin(t * 30) * 5 : 0), 420, 1.9, t); ring(x(4), 420, lerp(320, 170, b), green, b, 18); }
+    for (let i = Math.max(0, n - 2); i < n; i++) tick(x(i), 420, 2.4, green);
+    robot(540, 1010, 0.65, t, { walk: slide < 1 ? 1 : 0, arms: n === 4 ? ease(t, c('found') + 0.4, 0.3) : 0 });
+  });
+});
+shot(c('cross'), 'the last walk', t => {
+  const p = prog(t, c('cross') + 0.2, c('pc') - 0.2) * 13, ch = ease(t, c('pc'), 0.5);
+  stage(() => {
+    if (ch < 1) {
+      for (let i = 0; i < 13; i++) if (p > i) line([ROOMS[i], [lerp(ROOMS[i][0], ROOMS[i + 1][0], Math.min(1, p - i)), lerp(ROOMS[i][1], ROOMS[i + 1][1], Math.min(1, p - i))]], 20, tone(cyan, 1 - ch));
+      ROOMS.forEach(([x, y], i) => room(x, y, 0.72, (p >= i ? 0.9 : 0.35) * (1 - ch), green));
+      const i = Math.min(12, p | 0), q = p - i;
+      if (ch <= 0) robot(lerp(ROOMS[i][0], ROOMS[i + 1][0], q), lerp(ROOMS[i][1], ROOMS[i + 1][1], q) + 110, 0.42, t, { walk: 1, color: white });
+    }
+    if (ch) for (let i = 0; i < 4; i++) {                           // a chain: links that always come in the same order
+      const x = 165 + i * 250, k = ease(t, c('pc') + 0.3 + i * 0.4, 0.35, E.back), hot = (t * 1.6 % 5 | 0) === i;
+      if (k <= 0) continue;
+      o.strokeStyle = tone(green, (hot ? 1 : 0.65) * Math.min(1, k)); o.lineWidth = 34; o.beginPath(); o.roundRect(x - 115 * k, 460 - (i % 2 ? 34 : 62) * k, 230 * k, (i % 2 ? 68 : 124) * k, 60); o.stroke();
+      over(() => label(String(i + 1), x, 630, { size: 76, color: hot ? white : grey, alpha: Math.min(1, k) }));
+    }
+  });
+});
+
+// 4 · No map: each room shows its doors.
+const TREE = [[540, 850, -1], [300, 640, 0], [780, 640, 0], [150, 400, 1], [430, 400, 1], [300, 170, 4], [620, 170, 4]], PATH = [0, 1, 4, 6];
+shot(c('maze'), 'no map', t => {
+  const when = [c('explore'), c('next'), c('dyn') + 0.5, c('dyn') + 2.2], seenAt = [0, c('doors'), c('doors') + 0.4, c('next') + 0.8, c('next') + 1, c('dyn') + 1.2, c('dyn') + 1.4];
+  const step = when.filter(w => t > w).length - 1;
+  stage(() => {
+    if (step < 0) {
+      for (let i = 0; i < 7; i++) ask(150 + (i * 337) % 800, 200 + (i * 211) % 560, 120 + (i % 3) * 40, grey, 0.35 + 0.3 * Math.sin(t * 2 + i));
+      robot(540, 960, 1, t, { dir: Math.sin(t * 3) > 0 ? 1 : -1 });
+      bubble(540, 260, ['Añade tests a', 'este código antiguo.'], 540, { k: pop(t, c('legacy')), size: 54 });
+      return;
+    }
+    TREE.forEach(([x, y, from], i) => { if (i && t > seenAt[i]) { const k = ease(t, seenAt[i], 0.5), [a, b] = TREE[from]; dotted(a, b, lerp(a, x, k), lerp(b, y, k), tone(white, 0.8), 0, 8, 30); } });
+    TREE.forEach(([x, y], i) => {
+      const n = PATH.indexOf(i), on = n >= 0 && n <= step ? ease(t, when[n] + 0.4, 0.4) : 0;
+      if (i && t < seenAt[i] + 0.4) return;
+      if (on && n === step) ring(x, y, 125, amber, 0.5 * on);
+      room(x, y, i ? 0.8 : 0.95, on);
+    });
+    const [x1, y1] = TREE[PATH[step]], [x0, y0] = step ? TREE[PATH[step - 1]] : [540, 1300], p = ease(t, when[step], 0.8, E.inOut);
+    robot(lerp(x0, x1, p) + 150, lerp(y0, y1, p) + 90, 0.48, t, { walk: p < 1 ? 1 : 0 });
+  });
+});
+
+tipShot(c('tip'), 'the tip', t => {
+  const a = ease(t, c('list'), 0.3), b = ease(t, c('found2'), 0.4), A = a * (1 - 0.65 * b);
+  for (let i = 0; i < 4; i++) { const k = pop(t, c('list') + 0.3 + i * 0.35); if (i && k > 0.01) line([[210 + (i - 1) * 220, 480], [210 + i * 220, 480]], 18, tone(green, A)); }
+  for (let i = 0; i < 4; i++) { const k = pop(t, c('list') + 0.3 + i * 0.35); if (k > 0.01) room(210 + i * 220, 480, 0.75 * k, 0.9 * A, green); }
+  const N = [[210, 800], [430, 700], [430, 900], [650, 620 + 40], [650, 800], [870, 730]], F = [0, 0, 0, 1, 1, 4], on = i => ease(t, c('found2') + 0.2 + i * 0.4, 0.35, E.back);
+  N.forEach(([x, y], i) => { const k = on(i); if (i && k > 0.01) { const [p, q] = N[F[i]]; dotted(p, q, x, y, tone(white, 0.8), 0, 7, 28); } });
+  N.forEach(([x, y], i) => { const k = on(i); if (k > 0.01) room(x, y, 0.55 * k, 0.9); });
+});
+
+// 5 · The traps: a plan for rooms nobody has seen, and the shy bug.
+shot(c('traps'), 'two doors', (t, a) => stage(() => doors(t, a, 'AB')));
+shot(c('t0'), 'A · the whole plan', t => {
+  const n = Math.floor(prog(t, c('t0') + 0.2, c('x0') - 0.3) * 7.9), bad = ease(t, c('x0'), 0.4);
+  stage(() => {
+    ground();
+    solid(block(440, 110, 560, 620, 16), white, 660, 380, 620, { hi: 1 - 0.5 * bad, lo: 0.75 });
+    for (let i = 0; i < n; i++) { o.fillStyle = '#000'; o.beginPath(); o.arc(500, 180 + i * 78, 16, 0, 7); o.fill(); line([[550, 180 + i * 78], [930 - (i * 67) % 190, 180 + i * 78]], 16, '#000'); }
+    robot(220, 960, 1, t, { arms: bad ? 0 : 0.5 + 0.5 * Math.sin(t * 12), light: 1 - 0.3 * bad });
+    if (bad) for (let i = 0; i < 4; i++) ask(560 + (i % 2) * 300, 280 + (i >> 1) * 290, 190, red, ease(t, c('x0') + i * 0.2, 0.3));
+  });
+});
+shot(c('t1'), 'two out of three', t => {
+  const vote = W('t1', 4), away = ease(t, c('x1') + 2, 1.9, E.in);
+  stage(() => {
+    ground();
+    [pink, amber, white].forEach((color, i) => {
+      const x = 190 + i * 350, sees = i === 1;
+      beam(x, 540, -Math.PI / 2, 380, 0.7, color, 0.6);
+      robot(x, 960, 0.85, t, { color, arms: sees && t > c('x1') ? 0.8 : 0 });
+      if (t > vote) { if (sees) tick(x, 480, 1.1 * pop(t, vote + 0.4), green); else nope(x, 480, 1.1 * pop(t, vote + i * 0.2)); }
+    });
+    bug(540 + away * 700, 270 + Math.sin(t * 8) * 8 * (away ? 1 : 0), 1.4, t);
+  });
+});
+shot(c('final'), 'chain or doors', t => {
+  const b = ease(t, c('last'), 0.5);
+  stage(() => {
+    const A = 1 - 0.65 * b;
+    for (let i = 0; i < 4; i++) { const x = 165 + i * 250, k = ease(t, c('final') + 0.3 + i * 0.35, 0.3, E.back); if (i && k > 0) line([[x - 250, 230], [x, 230]], 20, tone(green, A)); }
+    for (let i = 0; i < 4; i++) { const k = ease(t, c('final') + 0.3 + i * 0.35, 0.3, E.back); if (k > 0) room(165 + i * 250, 230, 0.85 * k, 0.9 * A, green); }
+    const N = [[165, 780], [460, 640], [460, 920], [760, 520], [760, 740], [1000, 620]], F = [0, 0, 0, 1, 1, 4], on = i => ease(t, c('last') + i * 0.4, 0.4, E.back);
+    N.forEach(([x, y], i) => { const k = on(i); if (i && k > 0) { const [p, q] = N[F[i]]; dotted(p, q, lerp(p, x, Math.min(1, k)), lerp(q, y, Math.min(1, k)), tone(white, 0.9), 0, 8, 30); } });
+    N.forEach(([x, y], i) => { const k = i ? on(i) : Math.max(0.6, 1); if (k > 0) room(x, y, 0.7 * k, [0, 1, 4, 5].includes(i) ? Math.max(0.1, b) : 0.05); });
+  });
+});
+tip(c('hint'), c('chain') - 0.1);
+tip(c('tip'), c('traps') - 0.1);
+trap(c('t0'), c('x0') - 0.22, c('t1') - 0.1);
+trap(c('t1'), c('x1') - 0.22, c('final') - 0.1);
+setEnding(c('final'), window.TIMING.lastWordEnd + 2 - c('final'), 0.6, 0.5);
+ready();
+</script>

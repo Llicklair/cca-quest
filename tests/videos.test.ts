@@ -7,7 +7,7 @@ import { FLASHCARDS } from '../src/flashcards.ts';
 import { fresh, watchVideo, XP } from '../src/game.ts';
 import { LESSONS } from '../src/lessons.ts';
 import { merge, shared } from '../src/merge.ts';
-import { CLIPS, clipName, clipUrl, nextClip, STORE, type Clip } from '../src/videos.ts';
+import { CLIPS, clipName, clipsIn, clipUrl, nextClip, STORE, type Clip } from '../src/videos.ts';
 
 const HOY = '2026-12-17';
 const AYER = '2026-12-16';
@@ -15,7 +15,10 @@ const CLIP: Clip = { ts: '1.1', lang: 'en', secs: 76, v: 'abcd1234' };
 const CLIP_ES: Clip = { ...CLIP, ts: '2.1', lang: 'es' };
 
 test('cada clip tiene lección, fichas, duración y archivo', () => {
-  assert.equal(new Set(CLIPS.map((k) => k.ts)).size, CLIPS.length);
+  assert.equal(new Set(CLIPS.map(clipName)).size, CLIPS.length);
+  // En el orden de las lecciones, y en cada una primero en y luego es: así se ve en la lista.
+  const order = CLIPS.map((k) => `${k.ts}-${k.lang}`);
+  assert.deepEqual(order, [...order].sort());
   for (const clip of CLIPS) {
     const { ts, lang, secs, v } = clip;
     assert.ok(LESSONS.some((l) => l.ts === ts), `${ts}: sin lección`);
@@ -26,7 +29,7 @@ test('cada clip tiene lección, fichas, duración y archivo', () => {
     else assert.ok(STORE, `${ts}: sin archivo`);
     assert.ok(secs > 0, `${ts}: sin duración`);
     // El idioma apuntado es el de la voz.
-    const project = JSON.parse(readFileSync(new URL(`../videos/${ts}/project.json`, import.meta.url), 'utf8'));
+    const project = JSON.parse(readFileSync(new URL(`../videos/${ts}-${lang}/project.json`, import.meta.url), 'utf8'));
     assert.equal(project.lang ?? 'en', lang, `${ts}: otro idioma`);
   }
 });
@@ -41,6 +44,15 @@ test('la app baja los clips de la web publicada y la web, de su propia ruta', ()
 test('con bucket, la web y la app bajan de él el clip con su versión en el nombre', () => {
   for (const base of [null, '/cca-quest']) assert.equal(clipUrl(CLIP, base, 'https://x.co/videos'), 'https://x.co/videos/1.1-en.abcd1234.mp4');
   assert.equal(clipUrl(CLIP_ES, null, 'https://x.co/videos'), 'https://x.co/videos/2.1-es.abcd1234.mp4');
+});
+
+test('cada lección sale una vez, en tu idioma si lo hay y si no en el otro', () => {
+  const a = (ts: string, lang: Clip['lang']) => ({ ts, lang, secs: 60, v: 'x' }) as Clip;
+  const clips = [a('1.1', 'en'), a('1.1', 'es'), a('1.2', 'en'), a('2.1', 'es')];
+  assert.deepEqual(clipsIn('es', clips).map(clipName), ['1.1-es.mp4', '1.2-en.mp4', '2.1-es.mp4']);
+  assert.deepEqual(clipsIn('en', clips).map(clipName), ['1.1-en.mp4', '1.2-en.mp4', '2.1-es.mp4']);
+  // Todas las lecciones con clip salen en los dos idiomas.
+  for (const lang of ['en', 'es'] as const) assert.equal(clipsIn(lang).length, new Set(CLIPS.map((k) => k.ts)).size);
 });
 
 test('un clip da XP solo la primera vez que se ve entero', () => {

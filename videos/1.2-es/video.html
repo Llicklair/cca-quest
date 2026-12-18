@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="es">
+<meta charset="utf-8">
+<title>1.2</title>
+<link rel="stylesheet" href="../lib/dots.css">
+<div id="set"></div>
+<canvas id="bg" width="1080" height="1920"></canvas>
+<div id="stage"></div>
+<div id="caps"></div><div id="flash"></div><div id="fade"></div>
+<script src="timing.js"></script>
+<script src="../studio/engine.js"></script>
+<script src="../lib/dots.js"></script>
+<script>
+// The map: four lands, each with its picture. lit: 0..1.
+const ART = () => { line([[-60, 45], [-15, -25], [15, 15], [35, -8], [62, 45], [-60, 45]], 13, '#000'); o.fillStyle = '#000'; o.beginPath(); o.arc(35, -42, 15, 0, 7); o.fill(); };
+const MUSIC = () => { line([[-28, 38], [-28, -48], [46, -62], [46, 24]], 14, '#000'); o.fillStyle = '#000'; for (const [a, b] of [[-46, 40], [28, 26]]) { o.beginPath(); o.ellipse(a, b, 24, 18, 0, 0, 7); o.fill(); } };
+const WRITING = () => { line([[-45, 48], [40, -46]], 30, '#000'); line([[-58, 62], [-45, 48]], 12, '#000'); line([[-5, 60], [60, 60]], 11, '#000'); };
+const FILM = () => { o.fillStyle = '#000'; o.beginPath(); o.roundRect(-64, -14, 92, 66, 12); o.fill(); for (const a of [-42, 8]) { o.beginPath(); o.arc(a, -38, 24, 0, 7); o.fill(); } o.beginPath(); o.moveTo(34, 18); o.lineTo(68, -8); o.lineTo(68, 46); o.fill(); };
+const LANDS = [[ART, pink], [MUSIC, amber], [WRITING, green], [FILM, cyan]];
+const land = (i, x, y, lit, s = 1) => at(x, y, s, () => { solid(block(-108, -108, 216, 216, 34), LANDS[i][1], 0, 0, 150, { hi: 0.32 + 0.68 * lit, lo: 0.45 }); if (lit > 0.05) LANDS[i][0](); });
+const TEAM = [pink, amber, white], COL = [165, 415, 665, 915];
+const boss = (x, y, s, t, opt) => person(x, y, s, t, { color: cyan, phone: false, ...opt });
+
+// 1 · The report comes back beautiful, and one quarter full.
+shot(0, 'the request', t => stage(() => {
+  ground();
+  boss(300, 960, 1.25, t, { mood: 0.3 });
+  robot(800, 960, 1.15, t, { dir: -1 });
+  bubble(400, 190, ['¿La IA en las', 'industrias creativas?'], 310, { k: pop(t, W('hook', 3)) });
+}), { hard: true });
+shot(c('team'), 'the team', t => {
+  const home = t > c('back');
+  stage(() => {
+    ground();
+    TEAM.forEach((color, i) => {
+      const away = [-160, 1240, 1300][i];
+      const r = home ? walkTo(t, c('back') + i * 0.15, 1.2, away, [170, 770, 960][i]) : walkTo(t, c('team') + 0.5 + i * 0.25, 1.9, 480, away);
+      robot(r.x, 960, 0.72, t, { ...r, color, carry: home ? (x, y) => land(0, x, y - 70, 1, 0.5) : null });
+    });
+    robot(480, 960, 1.2, t, { arms: home ? ease(t, c('back') + 0.9, 0.3) : 0 });
+    sparks(480, 400, t, c('back') + 1, green, 34);
+  });
+});
+shot(c('open'), 'one quarter', (t, a) => stage(() => {
+  const p = ease(t, a, 0.6, E.back);
+  boss(540, 1090, 1, t, { mood: lerp(0.6, -1, ease(t, c('missing'), 0.5)) });
+  LANDS.forEach((_, i) => {
+    const say = i ? W('missing', i * 2 - 1) : Infinity, x = [270, 810][i % 2], y = [190, 480][i >> 1];
+    land(i, x, y, i ? 0 : p, 1.15 * p);
+    if (t > say) nope(x, y, 1.6 * pop(t, say));
+  });
+}));
+
+// 2 · The helpers did what their orders said. The map had one corner.
+shot(c('blame'), 'who failed', t => stage(() => {
+  ground();
+  TEAM.forEach((color, i) => {
+    const x = 190 + i * 350, clear = ease(t, c('helpers') + i * 0.15, 0.3);
+    beam(x, 20, Math.PI / 2, 940, 0.34, clear ? green : red, 0.35);
+    robot(x, 960, 0.95, t, { color, dir: i === 2 ? -1 : 1, light: 0.5 + 0.5 * clear });
+    if (clear && t < c('orders')) tick(x, 380, 1.2 * clear, green);
+    slip(x, 400, ['arte digital', 'diseño gráfico', 'fotografía'][i], pink, { k: pop(t, c(`o${i + 1}`)), size: 33 });
+  });
+}));
+shot(c('cut'), 'one corner', t => {
+  const apart = ease(t, c('cut') + 0.4, 0.5, E.back), out = ease(t, c('lost'), 0.9, E.inOut), Q = i => [540 + (i % 2) * 560, 540 + (i >> 1) * 560];
+  stage(() => {
+    [1, 2, 3].forEach(i => land(i, ...Q(i), 0.05, 2.2));
+    for (let k = 0; k < 3; k++) { o.save(); o.translate((k - 1) * 36 * apart, (k - 1) * 14 * apart); o.beginPath(); o.rect(300 + k * 160, 200, 160, 700); o.clip(); land(0, 540, 540, 1, 2.2); o.restore(); }
+    if (out > 0.6) [1, 2, 3].forEach(i => ask(...Q(i), 220, grey, (out - 0.6) * 2.5));
+  }, camTo(CAM, { x: 820, y: 820, z: 0.86 }, out));
+});
+
+// 3 · The whole map first; one land each; everything through the middle; then look for the dark ones.
+shot(c('redo'), 'the whole map', t => {
+  const drawn = i => ease(t, c('map') + 0.5 + i * 0.35, 0.4, E.back), far = ease(t, c('split') + 0.3, 1, E.inOut);
+  const dark = ease(t, c('blind'), 0.5) * (1 - ease(t, c('brief') + 1.1, 0.3)), hub = ease(t, c('hub'), 0.4), again = walkTo(t, c('again'), 1.2, COL[2], COL[3]);
+  const lit = i => (i < 3 ? ease(t, c('hub') + 0.2 + i * 0.3, 0.6) : ease(t, c('full'), 0.5));
+  const near = ease(t, c('dark') - 0.2, 0.6, E.inOut) * (1 - ease(t, c('again') + 0.1, 0.7, E.inOut));
+  stage(() => {
+    beam(540, 640, -Math.PI / 2, 620, 2.3, cyan, 0.45 * ease(t, c('see'), 0.4) * (1 - ease(t, c('gap') + 0.4, 0.4)));
+    COL.forEach((x, i) => { const k = drawn(i); if (k > 0) land(i, x, 190, lit(i), k); });
+    if (near) ring(COL[3], 190, 150 + 14 * Math.sin(t * 8), red, near);
+    TEAM.forEach((color, i) => {
+      const last = i === 2 && t > c('again'), x = last ? again.x : lerp([400, 540, 680][i], COL[i], far);
+      if (hub) dotted(x, 640, 540, 740, tone(color, 0.9 * hub), t);
+      if (far > 0) robot(x, lerp(760, 620, far), 0.6 * Math.min(1, far * 3), t, { color, walk: last ? again.walk : far < 1 ? 1 : 0, eyes: 1 - dark, light: 1 - 0.6 * dark });
+      fly(t, c('brief') + 0.2 + i * 0.2, 0.7, [540, 660], [x, 500], (a, b) => envelope(a, b, 0.75), { arc: 60 });
+    });
+    robot(540, 1060, 0.85, t, { arms: ease(t, c('full') + 0.3, 0.3) });
+    sparks(COL[3], 260, t, c('full') + 0.2, cyan, 40);
+  }, camTo(CAM, { x: 780, y: 330, z: 1.6 }, near));
+});
+
+tipShot(c('tip'), 'the tip', t => {
+  const up = ease(t, c('up'), 0.5);
+  TEAM.forEach((color, i) => {
+    const x = 190 + i * 350;
+    robot(x, 1000, 0.62, t, { color, light: 1 - 0.6 * up, dir: i === 2 ? -1 : 1 });
+    tick(x, 640, 0.9 * pop(t, W('fine', 2 + i)), green, 1 - 0.6 * up);
+  });
+  robot(540, 620, 0.7, t, { light: 0.45 + 0.55 * up });
+  if (up) ring(540, 480, 190 + 12 * Math.sin(t * 7), red, up);
+});
+
+// 4 · The shortcuts.
+shot(c('traps'), 'shortcuts', (t, a) => stage(() => doors(t, a, 'AB')));
+shot(c('t1'), 'A · side talk', t => {
+  const bad = ease(t, c('x1'), 0.4), P = [[540, 400], [200, 960], [880, 960]];
+  stage(() => {
+    P.forEach(([x, y], i) => {
+      const [a, b] = P[(i + 1) % 3], j = bad * 60, q = k => [lerp(x, a, k) + Math.sin(t * 21 + i + k * 9) * j, lerp(y, b, k) - 170 + Math.cos(t * 17 + k * 7) * j];
+      line([[x, y - 170], q(0.33), q(0.66), [a, b - 170]], 12, tone(bad > 0.5 ? red : white, 0.8));
+    });
+    P.forEach(([x, y], i) => robot(x, y, 0.75, t, { color: TEAM[i], dir: i === 2 ? -1 : 1 }));
+    robot(540, 860, 0.75, t, { eyes: 1 - bad, light: 1 - 0.6 * bad, dir: Math.sin(t * 4) > 0 ? 1 : -1 });
+    if (bad) ask(540, 480, 110, red, bad);
+  });
+});
+shot(c('t2'), 'B · everyone, always', t => {
+  const one = ease(t, W('x2', 2), 0.6);
+  stage(() => {
+    ground();
+    boss(190, 960, 1, t, { mood: lerp(0, 1, one) });
+    bubble(230, 330, ['¿Qué día', 'es hoy?'], 200, { k: pop(t, c('t2') + 0.3) });
+    [0, 1, 2, 0, 1].forEach((k, i) => {
+      const me = i === 1, a = me ? 1 : 1 - one;
+      if (a > 0.02) robot(lerp(470 + i * 130, me ? 720 : 470 + i * 130, one), 960 - (1 - ease(t, c('t2') + 0.4 + i * 0.15, 0.4, E.out)) * 1100, me ? lerp(0.62, 1.1, one) : 0.62, t, { color: TEAM[k], dir: -1, light: a });
+    });
+  });
+});
+
+// 5 · Who drew the map.
+shot(c('final'), 'the map', t => {
+  const p = ease(t, c('last'), 0.8, E.inOut);
+  stage(() => {
+    beam(540, 40, Math.PI / 2, 920, 0.6, green, 0.25 * p);
+    LANDS.forEach((_, i) => land(i, [290, 790][i % 2], [150, 400][i >> 1], i === 3 ? 0 : 1));
+    ask(790, 400, 130, grey);
+    robot(lerp(300, 130, p), 940, 0.85, t, { color: white, light: 1 - 0.6 * p });
+    robot(lerp(760, 540, p), 940, lerp(0.85, 1.05, p), t, { arms: p * 0.6 });
+  });
+  dotText('coordinador', 540, 1200, 860, t, c('name'), { color: green });
+});
+tip(c('hint'), c('redo') - 0.1);
+tip(c('tip'), c('traps') - 0.1);
+trap(c('t1'), c('x1') - 0.22, c('t2') - 0.1);
+trap(c('t2'), c('x2') - 0.22, c('final') - 0.1);
+setEnding(c('final'), window.TIMING.lastWordEnd + 2 - c('final'), 0.6, 0.5);
+ready();
+</script>

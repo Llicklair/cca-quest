@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>5.2</title>
+<link rel="stylesheet" href="../lib/dots.css">
+<div id="set"></div>
+<canvas id="bg" width="1080" height="1920"></canvas>
+<div id="stage"></div>
+<div id="caps"></div><div id="flash"></div><div id="fade"></div>
+<script src="timing.js"></script>
+<script src="../studio/engine.js"></script>
+<script src="../lib/dots.js"></script>
+<script>
+// The customer, the agent and the human who takes over.
+const customer = (x, s, t, o2 = {}) => person(x, 960, s, t, { color: pink, ...o2 });
+const human = (x, s, t, o2 = {}) => person(x, 960, s, t, { color: green, phone: false, ...o2 });
+// The policy: a page; gap shows a blank, dashed row.
+function policy(x, y, s, { gap = 0 } = {}) {
+  sheet(x, y, s, 4, { marks: { 1: green } });
+  if (gap > 0.01) { o.strokeStyle = tone(red, gap); o.lineWidth = 6; o.setLineDash([12, 10]); o.beginPath(); o.roundRect(x - 70 * s, y + 40 * s, 140 * s, 50 * s, 8); o.stroke(); o.setLineDash([]); }
+}
+
+// 1 · "The competition sells it $20 cheaper; match it." The policy only covers your own site.
+shot(0, 'match it', t => {
+  const doubt = t > c('invent');
+  stage(() => {
+    ground();
+    customer(200, 0.6, t, { mood: -0.3 });
+    bubble(300, 300, ['$20 cheaper', 'at a competitor.', 'Match it!'], 240, { k: pop(t, c('msg')), size: 38 });
+    robot(860, 960, 0.8, t, { dir: -1 });
+    if (t > c('policy')) { policy(820, 360, 1.1); slip(820, 120, 'own-site adjustments', green, { size: 34, k: pop(t, c('policy')) }); }
+    if (doubt) ask(700, 560, 100, amber);
+    if (t > W('invent', 3)) { sheet(560, 700, 0.7, 3, { color: amber }); pencil(620, 660, 0.6); }
+    if (t > c('refuse')) bubble(860, 500, ['No.'], 880, { k: pop(t, c('refuse')), size: 44, color: red });
+  });
+}, { hard: true });
+
+// 2 · Neither: the policy says nothing about competitors; it is a gap.
+shot(c('why'), 'the policy is silent', t => {
+  const gap = ease(t, c('gap'), 0.6);
+  stage(() => {
+    ground();
+    policy(540, 480, 2.2, { gap });
+    slip(540, 160, 'competitor', grey, { size: 44, k: pop(t, c('gap') + 0.4) });
+    if (gap > 0.01) ask(540, 620, 120, red, gap);
+    if (t < c('gap')) { nope(260, 800, 1); nope(820, 800, 1); }
+  });
+});
+
+// 3 · Hand it to a person; a customer who asks for a human gets one at once.
+shot(c('right'), 'hand it over', t => {
+  const asks = t > c('human');
+  stage(() => {
+    ground();
+    robot(480, 960, 0.75, t, { dir: 1 });
+    human(880, 0.6, t);
+    if (!asks) { fly(t, c('right') + 0.6, 1.0, [520, 600], [860, 560], (a, b) => envelope(a, b, 1.2), { arc: 120, stay: true }); return; }
+    customer(140, 0.55, t);
+    bubble(220, 380, ['I want to talk', 'to a person'], 160, { k: pop(t, c('human') + 0.3), size: 36 });
+    fly(t, W('human', 12), 0.6, [520, 600], [860, 560], (a, b) => envelope(a, b, 1.2), { arc: 80, stay: true });
+    slip(680, 220, 'right away', green, { size: 40, k: pop(t, W('human', 12)) });
+  });
+});
+shot(c('angry'), 'angry, but easy', t => {
+  const calm = ease(t, c('calm') + 0.8, 0.8), insist = pop(t, c('insist'));
+  stage(() => {
+    ground();
+    customer(220, 0.65, t, { mood: lerp(-1, 0.6, calm) });
+    slip(220, 160, 'easy', green, { size: 40, k: pop(t, c('angry') + 1.2) });
+    robot(760, 960, 0.8, t, { dir: -1, arms: calm });
+    bubble(760, 330, ['I\'m sorry.', 'I\'ll fix it now.'], 760, { k: pop(t, c('calm')), size: 36 });
+    if (insist > 0.01) { human(990, 0.35, t, { light: 0.7 }); dotted(820, 700, 950, 700, grey, t, 5, 24); }
+  });
+});
+shot(c('three'), 'three matches', t => {
+  const asked = pop(t, c('askid'));
+  stage(() => {
+    ground();
+    [0, 1, 2].forEach(i => { solid(block(160 + i * 280, 200, 220, 150, 16), white, 270 + i * 280, 260, 160, { hi: 0.8, lo: 0.6 }); over(() => label('Ana García', 270 + i * 280, 280, { size: 28, color: '#000' })); slip(270 + i * 280, 400, ['Madrid', 'Lugo', 'Cádiz'][i], grey, { size: 28 }); });
+    if (t > c('three') && t < c('askid')) ask(540, 520, 110, red);
+    robot(540, 960, 0.7, t);
+    bubble(540, 560, ['Your order', 'number?'], 560, { k: asked, size: 38 });
+  });
+});
+
+// 4 · The tip: three reasons to escalate.
+tipShot(c('tip'), 'the tip', t => {
+  slip(540, 440, 'asks for a person', green, { size: 46, k: pop(t, c('l1')) });
+  slip(540, 590, 'policy doesn\'t cover it', green, { size: 46, k: pop(t, c('l2')) });
+  slip(540, 740, 'you can\'t progress', green, { size: 46, k: pop(t, c('l3')) });
+});
+
+// 5 · The traps.
+shot(c('traps'), 'three doors', (t, a) => stage(() => doors(t, a, 'ABC')));
+shot(c('t1'), 'A · escalating because they are angry', t => {
+  const bad = ease(t, c('x1'), 0.4);
+  stage(() => {
+    ground();
+    customer(220, 0.65, t, { mood: -1 });
+    over(() => label('grrr', 220, 150, { size: 60, color: red }));
+    fly(t, c('t1') + 0.5, 0.8, [420, 600], [860, 560], (a, b) => envelope(a, b, 1.1), { arc: 80, stay: true });
+    human(880, 0.55, t);
+    if (bad) { slip(560, 300, 'easy problem', green, { size: 40, k: bad }); nope(860, 560, 1.2 * bad); }
+  });
+});
+shot(c('t2'), 'B · routing by self-reported confidence', t => {
+  const bad = ease(t, c('x2'), 0.4);
+  stage(() => {
+    ground();
+    robot(380, 960, 0.9, t, { arms: 0.8 });
+    slip(380, 300, 'sure: 99 %', green, { size: 48 });
+    sheet(800, 480, 1.3, 4, { marks: { 2: bad ? red : green } });
+    if (bad) { nope(800, 480, 1.5 * bad); bug(800, 760, 0.8, t); }
+  });
+});
+shot(c('t3'), 'C · picking the likeliest', t => {
+  const pick = ease(t, c('t3') + 1.2, 0.5), bad = ease(t, c('x3'), 0.4);
+  stage(() => {
+    ground();
+    [0, 1, 2].forEach(i => { solid(block(160 + i * 280, 200, 220, 150, 16), i === 1 && pick ? amber : white, 270 + i * 280, 260, 160, { hi: 0.8, lo: 0.6 }); over(() => label('Ana García', 270 + i * 280, 280, { size: 28, color: '#000' })); });
+    if (pick > 0.01) ring(550, 275, 140, amber, pick);
+    if (bad) { nope(550, 275, 1.4 * bad); customer(830, 0.55, t, { mood: -bad }); }
+    robot(300, 960, 0.7, t);
+  });
+});
+
+// 6 · When the policy is silent, a person decides.
+shot(c('final'), 'a person', t => {
+  const p = ease(t, c('last'), 0.6);
+  stage(() => {
+    ground();
+    robot(320, 960, 0.75, t);
+    human(760, 0.65, t, { mood: 0.4 });
+    fly(t, c('final') + 0.4, 0.9, [380, 600], [740, 560], (a, b) => envelope(a, b, 1.1), { arc: 100, stay: true });
+    if (p > 0.01) tick(760, 220, 1, green, p);
+  });
+  if (t > W('last', 0)) { g.fillStyle = '#000'; g.fillRect(0, 1050, 1080, 215); }
+  dotText('escalate', 540, 1150, 820, t, W('last', 0) + 0.3, { color: green });
+});
+tip(c('hint'), c('right') - 0.1);
+tip(c('tip'), c('traps') - 0.1);
+trap(c('t1'), c('x1') - 0.22, c('t2') - 0.1);
+trap(c('t2'), c('x2') - 0.22, c('t3') - 0.1);
+trap(c('t3'), c('x3') - 0.22, c('final') - 0.1);
+setEnding(c('final'), window.TIMING.lastWordEnd + 2.4 - c('final'), 0.6, 0.5);
+ready();
+</script>

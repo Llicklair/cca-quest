@@ -1,7 +1,7 @@
-// Renders a lesson clip from videos/<ts>/: script.md and its voice → timing.js → video.html frame by frame → MP4.
+// Renders a lesson clip from videos/<ts>-<lang>/ (one folder per language): script.md and its voice → timing.js → video.html frame by frame → MP4.
 //
-//   node videos/render.mjs 1.1                  the clip → public/videos/<ts>-<lang>.mp4
-//   node videos/render.mjs 1.1 stills 1,5,12    PNG stills → videos/<ts>/out/
+//   node videos/render.mjs 1.1-en                  the clip → public/videos/1.1-en.mp4
+//   node videos/render.mjs 1.1-en stills 1,5,12    PNG stills → videos/1.1-en/out/
 //
 // Needs ffmpeg on the PATH, Google Chrome, and playwright-core (not a dependency of the app):
 //   npm install --no-save playwright-core
@@ -16,12 +16,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { soundTrack } from './lib/sfx.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
-const [ts, mode, times] = process.argv.slice(2);
-if (!/^\d\.\d$/.test(ts ?? '')) throw new Error('usage: node videos/render.mjs <ts> [stills 1,2,3]');
-const dir = path.join(ROOT, ts);
-const { width, height, lang = 'en' } = JSON.parse(readFileSync(path.join(dir, 'project.json'), 'utf8'));
+const [name, mode, times] = process.argv.slice(2);
+if (!/^\d\.\d-(en|es)$/.test(name ?? '')) throw new Error('usage: node videos/render.mjs <ts>-<lang> [stills 1,2,3]');
+const [ts, lang] = name.split('-');
+const dir = path.join(ROOT, name);
+const project = JSON.parse(readFileSync(path.join(dir, 'project.json'), 'utf8'));
+if ((project.lang ?? 'en') !== lang) throw new Error(`${name}: project.json says lang ${project.lang ?? 'en'}`);
+const { width, height } = project;
 const voice = path.join(dir, 'audio/voice-lead.wav');
-if (!existsSync(voice)) throw new Error(`no voice yet: python videos/voice.py ${ts}`);
+if (!existsSync(voice)) throw new Error(`no voice yet: python videos/voice.py ${name}`);
 
 mkdirSync(path.join(dir, 'out'), { recursive: true });
 execFileSync('node', [path.join(ROOT, 'studio/build_timing.js')], { env: { ...process.env, PROJECT_DIR: dir }, stdio: 'inherit' });
@@ -42,7 +45,7 @@ if (mode === 'stills') {
     await page.screenshot({ path: path.join(dir, 'out', `t${t.toFixed(2).padStart(5, '0')}.png`) });
   }
 } else {
-  const out = path.join(ROOT, `../public/videos/${ts}-${lang}.mp4`);
+  const out = path.join(ROOT, `../public/videos/${name}.mp4`);
   const sfx = path.join(dir, 'audio/sfx.wav');
   writeFileSync(sfx, soundTrack(info.sfx, info.dur));
   mkdirSync(path.dirname(out), { recursive: true });
