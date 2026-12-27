@@ -7,8 +7,9 @@ import { STR } from '../i18n.ts';
 import { APK_URL, type UpdateInfo } from '../update.ts';
 import type { useSync } from '../sync.ts';
 import { Qr, SyncPanel } from './link.tsx';
+import { ReadingPanel } from './reading.tsx';
 import { Btn, Cmd, Panel, Txt, Typer } from '../term.tsx';
-import { c } from '../theme.ts';
+import { c, px } from '../theme.ts';
 
 export const GUIDE_URL = 'https://anthropic-partners.skilljar.com/claude-certified-architect-foundations-certification';
 
@@ -46,6 +47,8 @@ export function Config({
     <ScrollView contentContainerStyle={s.page}>
       <Typer text="$ cca-quest config" bold color={c.green} />
 
+      <ReadingPanel lang={p.lang} />
+
       {/* Para instalar la app por primera vez sin compilarla: la APK de la última release, la misma
           que baja el aviso de actualización. En el PC, con un QR para abrir el enlace en el móvil. */}
       {Platform.OS === 'web' && (
@@ -73,14 +76,14 @@ export function Config({
 
       <Panel title={T.reminders}>
         <View style={s.row}>
-          <Txt color={c.muted} style={s.key}>
+          <Txt color={c.muted} style={{ width: px(64) }}>
             {T.daily}
           </Txt>
-          <Btn small kind={on ? 'good' : 'ghost'} label={on ? '[ON]' : '[OFF]'} onPress={() => onReminder({ on: !on })} />
+          <Btn small kind={on ? 'good' : 'ghost'} label={on ? '[ON]' : '[OFF]'} a11y={`${T.reminders}: ${on ? 'on' : 'off'}`} onPress={() => onReminder({ on: !on })} />
         </View>
         {on && (
           <View style={s.row}>
-            <Txt color={c.muted} style={s.key}>
+            <Txt color={c.muted} style={{ width: px(64) }}>
               {T.at}
             </Txt>
             <Txt bold size={18} color={c.green}>
@@ -152,5 +155,4 @@ export function Config({
 const s = StyleSheet.create({
   page: { padding: 16, gap: 12 },
   row: { flexDirection: 'row', alignItems: 'center', marginTop: 6 },
-  key: { width: 64 },
 });

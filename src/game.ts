@@ -344,6 +344,7 @@ export type Outcome = {
   combo: number;
   goalJustMet: boolean;
   levelUp: Level | null;
+  recovered: boolean; // la última vez la fallaste y esta la aciertas
 };
 
 /** Apunta una respuesta: caja de la pregunta, XP con combo, meta del día y racha. */
@@ -374,7 +375,7 @@ export function answer(p0: Progress, id: string, correct: boolean, combo: number
     goalDay,
     history: bump(p.history, today),
   };
-  return { progress, gained, combo: nextCombo, goalJustMet, levelUp: levelChange(p.xp, progress.xp) };
+  return { progress, gained, combo: nextCombo, goalJustMet, levelUp: levelChange(p.xp, progress.xp), recovered: correct && p.cards[id]?.box === 1 };
 }
 
 export function sessionBonus(right: number, total: number): number {
@@ -545,6 +546,15 @@ export function todo(p: Progress, today: string, lessons: { ts: string }[], deck
   if (due > 0) list.push({ kind: 'cards', due });
   if (failed > 0) list.push({ kind: 'misses', count: failed });
   return list;
+}
+
+/**
+ * Días desde lo último que estudiaste (preguntas, fichas, lecciones o clips), o null si aún no has empezado.
+ * Desde 2 ha pasado al menos un día entero sin venir, y la racha se ha perdido.
+ */
+export function daysAway(p: Progress, today: string): number | null {
+  const days = [...Object.keys(p.history), ...Object.values(p.lessons), ...Object.values(p.videos ?? {})];
+  return days.length ? daysBetween(days.reduce((a, b) => (a > b ? a : b)), today) : null;
 }
 
 /** Actividad de las últimas `weeks` semanas: una columna por semana (lunes a domingo); null = futuro. */
@@ -731,6 +741,19 @@ export const examKey = (e: ExamResult) => `${e.label}|${e.day}|${e.secs}|${e.rig
 export function previousAttempt(p: Progress, e: ExamResult): ExamResult | null {
   const k = p.exams.findIndex((x) => examKey(x) === examKey(e));
   return (k >= 0 ? p.exams.slice(k + 1) : p.exams).find((x) => x.label === e.label) ?? null;
+}
+
+/**
+ * El dominio que más subiría la nota de este simulacro: donde se dejó más puntos, contados como los cuenta
+ * su nota (ver scoreOf). Si empatan, el que más pesa en el examen. Null si no se falló nada.
+ */
+export function mostToGain(e: ExamResult): (typeof DOMAINS)[number] | null {
+  const lost = (d: (typeof DOMAINS)[number]) => {
+    const [r, t] = e.byDomain[d.id] ?? [0, 0];
+    return t === 0 ? 0 : isWeighted(e.label) ? (d.weight * (t - r)) / t : t - r;
+  };
+  const top = [...DOMAINS].sort((a, b) => lost(b) - lost(a) || b.weight - a.weight)[0];
+  return lost(top) > 0 ? top : null;
 }
 
 // --- Fallos ---

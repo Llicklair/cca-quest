@@ -7,11 +7,12 @@ import { XP, shuffle, type Question } from './game.ts';
 
 export const LIVE = {
   counts: [5, 10, 15],
-  secs: [60, 90, 120, 180],
+  secs: [60, 90, 120, 180, 240],
   count: 10,
   limit: 120, // segundos por pregunta: los mismos 2 min del examen real
   maxName: 16,
   grace: 1_500, // ms de margen para respuestas que salieron justo antes de acabar el tiempo
+  flat: 750, // lo que vale un acierto si la rapidez no puntúa: la mitad entre 1000 y 500
 };
 
 // --- Sala ---
@@ -46,7 +47,11 @@ export const personOf = (id: string) => id.replace(/\.host$/, '');
 
 // --- Puntos ---
 
-/** Como Kahoot!: 1000 puntos al contestar bien al instante, 500 en el último segundo y 0 al fallar. */
+/**
+ * Como Kahoot!: 1000 puntos al contestar bien al instante, 500 en el último segundo y 0 al fallar. Quien
+ * presenta puede quitar la rapidez, que castiga a quien necesita más tiempo para leer: entonces cada acierto
+ * vale lo mismo (LIVE.flat), y en la clasificación de todas las partidas sigue pesando como las demás.
+ */
 export function points(elapsed: number, limit: number): number {
   const t = Math.max(0, Math.min(1, elapsed / limit));
   return Math.round(1000 * (1 - t / 2));
@@ -64,6 +69,7 @@ export type Game = {
   orders: number[][]; // orden de las opciones de cada pregunta, el mismo en todas las pantallas: “la B” es la B para todos
   right: number[]; // posición de la buena en cada pregunta
   limit: number; // ms por pregunta
+  flat?: boolean; // la rapidez no puntúa
   phase: Phase;
   i: number;
   startedAt: number; // cuándo salió la pregunta actual, con el reloj del anfitrión
@@ -71,7 +77,7 @@ export type Game = {
   picks: Record<string, { pos: number; at: number }>; // respuestas a la pregunta actual; at = ms desde que salió
 };
 
-export function newGame(qs: Question[], count: number, secs: number, rand: () => number = Math.random): Game {
+export function newGame(qs: Question[], count: number, secs: number, rand: () => number = Math.random, flat = false): Game {
   const picked = shuffle(qs, rand).slice(0, count);
   const orders = picked.map((q) => shuffle(q.options.map((_, k) => k), rand));
   return {
@@ -80,6 +86,7 @@ export function newGame(qs: Question[], count: number, secs: number, rand: () =>
     orders,
     right: picked.map((q, k) => orders[k].indexOf(q.answer)),
     limit: secs * 1000,
+    flat,
     phase: 'lobby',
     i: 0,
     startedAt: 0,
@@ -131,7 +138,7 @@ export function reveal(g: Game): Game {
   for (const [id, p] of Object.entries(g.players)) {
     const mine = g.picks[id];
     const ok = mine?.pos === right;
-    const gained = ok ? points(mine.at, g.limit) : 0;
+    const gained = !ok ? 0 : g.flat ? LIVE.flat : points(mine.at, g.limit);
     players[id] = { ...p, score: p.score + gained, gained, right: p.right + (ok ? 1 : 0), answered: p.answered + (mine ? 1 : 0) };
   }
   return { ...g, phase: 'reveal', players };
@@ -154,6 +161,7 @@ export type LiveState = {
   order: number[];
   left: number; // ms que quedan al enviarlo; cada uno cuenta con su reloj desde ahí
   limit: number;
+  flat?: boolean; // la rapidez no puntúa, para que lo sepan los jugadores
   answered: string[]; // quién ha contestado ya la pregunta de ahora
   tally: number[]; // respuestas por posición, solo al corregir
   right: number | null; // posición de la buena, solo al corregir
@@ -184,6 +192,7 @@ export function stateOf(g: Game, now: number): LiveState {
     order: shown ? g.orders[g.i] : [],
     left: timeLeft(g, now),
     limit: g.limit,
+    flat: g.flat,
     answered: shown ? Object.keys(g.picks) : [],
     tally: revealed ? tally(g) : [],
     right: revealed ? g.right[g.i] : null,

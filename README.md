@@ -77,7 +77,8 @@ Con pinta de terminal (JetBrains Mono, verde fósforo sobre negro) y cinco pesta
   desde aquí se repasa también el mazo entero: 146 fichas para girar y puntuarse uno mismo, con repetición
   espaciada. Ver [Vídeos](#vídeos).
 - **`grep`**: glosario de 68 términos del examen con buscador y filtro por dominio.
-- **`config`**: hora del recordatorio, idioma de la teoría y reinicio del progreso.
+- **`config`**: [lectura y accesibilidad](#lectura-y-accesibilidad), hora del recordatorio, idioma de la teoría y
+  reinicio del progreso.
 
 El logo `~/cca-quest` de arriba a la izquierda vuelve siempre al inicio, también desde una ronda, un
 simulacro (queda en pausa), las fichas o el quiz en grupo; si hay algo a medias, pregunta antes.
@@ -90,6 +91,10 @@ Las preguntas van siempre en inglés, como el examen.
 - **Juego**: XP, combos, 1000 niveles (de `prompt_rookie` a `claude_ascendant`; hasta el 10 como
   siempre y después 1000 XP por nivel, con título nuevo en el 25, el 50 y cada 100), racha diaria con meta de 5
   preguntas, vibración y una lluvia de caracteres al subir de nivel o hacer una ronda perfecta.
+- **Ánimo con datos**: en vez de elogios sueltos, algo cierto de lo que acabas de hacer. Al fallar, que mañana la repites;
+  al acertar una que fallaste la última vez, que esta vez no; al acabar la ronda, cuántas has recuperado; al volver tras
+  algún día sin venir, lo que ya llevas visto; y en un simulacro por debajo del 72 %, cuánto has subido y qué dominio te
+  sube más la nota. [De dónde sale](#lectura-y-accesibilidad).
 - **Avisos**: recordatorio diario a la hora elegida y un último aviso a las 22:00 si la racha está en
   peligro. Son notificaciones locales; desaparecen en cuanto se cumple la meta del día.
 
@@ -125,6 +130,62 @@ npx tsc --noEmit
 npx expo lint
 npm run web         # probar en el navegador (sin avisos ni vibración)
 ```
+
+## Lectura y accesibilidad
+
+Para estudiar con dislexia, con baja visión o cuando leer en pantalla cuesta, por lo que sea. Está en el botón
+**`Aa`** de arriba, que se abre también a mitad de una pregunta, y al principio de `config`. La app no pregunta
+por qué: son ajustes para cualquiera. Se guardan en cada dispositivo y no viajan con la sincronización, porque en el
+móvil y en el PC no se lee igual.
+
+- **Lectura fácil**, de un toque: letra más grande, más aire entre palabras y líneas, líneas de unos 70
+  caracteres, una frase por línea, colores suaves y nada que se mueva. Luego se ajusta cada cosa por separado.
+- **Tamaño** hasta el 150 %, tres **espacios** y tres **letras**: la del terminal, Atkinson Hyperlegible (que el
+  Braille Institute [hizo para baja visión](https://github.com/googlefonts/atkinson-hyperlegible)) o la del dispositivo.
+- **Colores** de siempre, suaves (crema de día y pizarra de noche) o de alto contraste.
+- **Calma**: sin animaciones, parpadeos ni rótulos en MAYÚSCULAS. Si el sistema pide menos movimiento, las
+  animaciones se quitan solas.
+- **♪ escuchar**: lee en voz alta la pregunta con sus opciones y, al corregirla, el porqué; también las
+  lecciones, las fichas, los fallos y el glosario. Resalta la frase que suena, la pantalla la sigue sin apagarse y se
+  puede pausar, volver a la anterior o saltar a la siguiente. Usa la voz del dispositivo o del navegador.
+- **Tiempo extra** en los simulacros: ×1,25, ×1,5 o ×2. Subirlo a mitad de uno lo alarga; bajarlo no quita tiempo.
+- **Quiz en grupo** sin puntos por rapidez y con hasta 4 minutos por pregunta, si quien presenta lo elige.
+- **✦ ask claude**: con "una frase por línea" puesto, se le pide también que conteste con frases cortas.
+
+Y sin tocar nada: el acierto y el fallo se distinguen por el signo y con palabras, no solo por el color; los botones,
+las opciones y los títulos le dicen a un lector de pantalla qué son, y en la web se puede jugar con el teclado.
+
+**En el examen real**, el tiempo extra se pide a Pearson VUE *antes* de reservar y con un justificante: a un
+examen ya reservado no se lo añaden, y piden 10 días laborables para revisarlo
+([cómo se pide](https://www.pearsonvue.com/us/en/test-takers/accommodations/pearson_approve.anthropic.html)). El panel
+lleva a esa página.
+
+De dónde sale cada cosa:
+
+- Ninguna letra "para dislexia" ha demostrado que se lea mejor con ella
+  ([OpenDyslexic](https://www.ncbi.nlm.nih.gov/pmc/articles/PMC5629233/),
+  [Dyslexie](https://pmc.ncbi.nlm.nih.gov/articles/PMC5934461),
+  [metaanálisis de 2026](https://strathprints.strath.ac.uk/97732/1/Azzarello-etal-AD-2026-Does-font-improve-reading-in-dyslexic-children-meta-analysis.pdf)),
+  y en [un estudio con 48 personas con dislexia](https://repositori.upf.edu/items/e0ca6f40-a0fa-490f-9d03-53d043270deb)
+  salieron mejor las monoespaciadas y las que no tienen serifa, como la de la app. Por eso "lectura fácil" no la cambia.
+- Separar las letras sin separar también las palabras
+  [hace leer más despacio](https://pmc.ncbi.nlm.nih.gov/articles/PMC7188700/): los espacios van siempre juntos.
+- Oír un texto [ayuda a entenderlo](https://pmc.ncbi.nlm.nih.gov/articles/PMC5494021) a quien le cuesta leer.
+- Los mensajes de ánimo llevan un dato y no un elogio suelto: lo que ayuda un comentario depende mucho de
+  [la información que da](https://pmc.ncbi.nlm.nih.gov/articles/PMC6987456), y un elogio exagerado
+  [hizo que los niños con poca autoestima eligieran los dibujos más fáciles](https://news.osu.edu/when-being-called-incredibly-good-is-bad-for-children/).
+- Fondo crema en vez de blanco, interlineado de 1,5 o más y entre 50 y 75 caracteres por línea:
+  [Dyslexia Scotland](https://dyslexiascotland.org.uk/dyslexia-friendly-typed-formats).
+- Contraste de 4,5:1 en todo el texto y de 7:1 en alto contraste:
+  [WCAG 2.2](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html). Lo comprueban los tests.
+
+**Falta que lo pruebe quien lo necesita**: sigue estas guías y estudios, pero todavía no lo ha usado nadie con
+dislexia ni se ha pasado con un lector de pantalla de verdad.
+
+La lógica está en [src/reading.ts](src/reading.ts), los colores y la letra en [src/theme.ts](src/theme.ts), la voz en
+[src/voice.ts](src/voice.ts) y el panel en [src/screens/reading.tsx](src/screens/reading.tsx). Una pantalla nueva sigue
+los ajustes si usa las piezas de [src/term.tsx](src/term.tsx) (`Txt`, `Rich`, `Press`, `Scroll`) y `px()` en los
+anchos que dependan de la letra.
 
 ## Vídeos
 
@@ -208,12 +269,13 @@ workflow de la APK; así no se publica release.
 
 Para las sesiones de estudio en llamada. Quien presenta abre `$ cca-quest live` → presentar en la
 pantalla que comparte (mejor la web en el PC), elige preguntas (nivel examen o banco base), cuántas
-(5, 10 o 15) y el tiempo de cada una (60–180 s). Sale un código de sala de 5 letras y un QR que abre
+(5, 10 o 15) y el tiempo de cada una (60–240 s). Sale un código de sala de 5 letras y un QR que abre
 la web con `?quiz=CÓDIGO`; cada jugador entra desde el móvil con su nombre, en la app o en la web.
 
 - Todos ven la misma pregunta con las opciones en el mismo orden, así que "la B" es la B para todos.
   Cada uno la lee en su idioma.
-- Puntos como en Kahoot!: 1000 por acertar al instante, 500 en el último segundo y 0 al fallar.
+- Puntos como en Kahoot!: 1000 por acertar al instante, 500 en el último segundo y 0 al fallar. Quien presenta puede
+  quitar la rapidez ("rapidez puntúa: no"), y entonces cada acierto vale 750.
 - Cada uno elige su respuesta y corrige el presentador cuando quiere: hasta entonces nadie ve la buena.
   El botón de corregir se resalta cuando han contestado todos los conectados o se acaba el tiempo, que
   solo cierra las respuestas. Al corregir se ve cuántos eligieron cada opción, el porqué de cada una y
@@ -262,7 +324,8 @@ Para que no se pueda pasar una pregunta a una IA, en la web:
 
 - **No se copia el texto**: no se puede seleccionar, copiar ni cortar, no sale el menú del botón
   derecho y al imprimir (o guardar como PDF) sale en blanco. Los campos de texto sí, para poder
-  escribir y pegar el código de sala.
+  escribir y pegar el código de sala. Como así tampoco lo puede leer en voz alta una herramienta de fuera que
+  necesite seleccionarlo, [lo lee la app](#lectura-y-accesibilidad).
 - **Capturas**: una web no puede impedirlas, pero sí tapar la pregunta antes. Mientras hay una pregunta
   sin contestar (una ronda, un simulacro sin entregar o el quiz en grupo en el móvil del jugador) la
   pantalla se pone en negro si la ventana pierde el foco (la herramienta de recortes, otra ventana),

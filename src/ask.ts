@@ -278,6 +278,14 @@ export function conceptPrompt(lang: Lang, title: string, lines: string[]): strin
   return clean([`${t.exam} ${t.concept}`, '', title, ...lines.filter((x) => x.trim())]);
 }
 
+const EASY: Record<Lang, string> = {
+  en: 'Write it so it is easy to read: short sentences, one idea per line and the key point first.',
+  es: 'Escríbelo fácil de leer: frases cortas, una idea por línea y lo importante primero.',
+};
+
+/** Para quien tiene puesto "una frase por línea" (reading.ts): que la respuesta venga igual. Va al final, donde más caso se le hace. */
+export const easyToRead = (prompt: string, lang: Lang) => `${prompt}\n\n${EASY[lang]}`;
+
 /** Abre un chat nuevo de claude.ai con el prompt ya escrito. */
 export const claudeUrl = (prompt: string) => `https://claude.ai/new?q=${encodeURIComponent(prompt)}`;
 
