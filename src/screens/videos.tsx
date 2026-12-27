@@ -10,8 +10,9 @@ import { FLASHCARDS } from '../flashcards.ts';
 import { dayKey, deckDue, deckSession, DOMAINS, type Flashcard, type Level, type Progress } from '../game.ts';
 import { STR } from '../i18n.ts';
 import { LESSONS } from '../lessons.ts';
-import { Bar, BounceIn, Btn, Panel, Pop, Rich, Txt, Typer } from '../term.tsx';
-import { c, domainColor, themed } from '../theme.ts';
+import { speakable, spokenLabel } from '../reading.ts';
+import { Bar, BounceIn, Btn, Panel, Pop, Press, Quit, Rich, Txt, Typer } from '../term.tsx';
+import { c, domainColor, px, themed } from '../theme.ts';
 import { clipsIn, clipUrl, nextClip, type Clip } from '../videos.ts';
 import { Deck } from './cards.tsx';
 
@@ -106,28 +107,32 @@ export function Videos({
       <View>
         {DOMAINS.map((d) => (
           <View key={d.id} style={{ marginTop: 14 }}>
-            <Txt bold color={domainColor[d.id]}>
+            <Txt bold color={domainColor[d.id]} head={2}>
               d{d.n}/ {d.name.toLowerCase()} <Txt color={c.muted}>w{d.weight}</Txt>
             </Txt>
             {LESSONS.filter((l) => l.ts.startsWith(`${d.n}.`)).map((l) => {
               const clip = CLIPS.find((k) => k.ts === l.ts);
               const done = Boolean(seen[l.ts]);
               return (
-                <Pressable
+                <Press
                   key={l.ts}
-                  accessibilityRole="button"
                   onPress={() => (clip ? watch(clip) : recall(l.ts))}
+                  aria-label={[
+                    `${l.ts} ${speakable(l.title[L], L)}`,
+                    clip ? `${T.tabs.videos} ${clip.lang} ${clock(clip.secs)}` : T.noClip(cardsOf(l.ts).length),
+                    ...(done ? [T.clipSeen] : []),
+                  ].join(', ')}
                   style={({ pressed }) => [s.row, pressed && { backgroundColor: c.greenBg }]}
                 >
                   <Txt bold color={done ? c.green : clip ? c.amber : c.muted}>
                     {done ? '✓' : clip ? '▶' : '·'}
                   </Txt>
                   <Txt bold>{l.ts}</Txt>
-                  <Rich text={l.title[L]} style={{ flex: 1 }} color={clip && !done ? c.text : c.muted} />
-                  <Txt size={12} color={clip ? c.text : c.muted}>
+                  <Rich text={l.title[L]} style={{ flex: 1, minWidth: px(140) }} color={clip && !done ? c.text : c.muted} />
+                  <Txt size={12} color={clip ? c.text : c.muted} style={{ marginLeft: 'auto' }}>
                     {clip ? `${clip.lang} ${clock(clip.secs)}` : T.noClip(cardsOf(l.ts).length)}
                   </Txt>
-                </Pressable>
+                </Press>
               );
             })}
           </View>
@@ -194,31 +199,27 @@ function ClipView({
   return (
     <View style={s.fill}>
       <View style={s.top}>
-        <Pressable onPress={onExit} hitSlop={12} accessibilityRole="button" accessibilityLabel={T.backToVideos}>
-          <Txt bold color={c.muted}>
-            [x]
-          </Txt>
-        </Pressable>
+        <Quit label={T.leave} onPress={onExit} />
         <Txt bold color={domainColor[domain.id]}>
           {clip.ts}
         </Txt>
-        <Bar value={time / clip.secs} width={10} color={domainColor[domain.id]} />
+        <Bar value={time / clip.secs} width={8} color={domainColor[domain.id]} />
         <Txt size={12} color={c.muted}>
           {clock(time)}/{clock(clip.secs)}
         </Txt>
         <View style={{ flex: 1 }} />
         {gained === null && status !== 'error' && (
           <>
-            <Pressable onPress={() => setMuted(!muted)} hitSlop={12} accessibilityRole="switch" aria-checked={!muted}>
+            <Press role="switch" onPress={() => setMuted(!muted)} hitSlop={12} aria-checked={!muted}>
               <Txt bold color={muted ? c.muted : c.green}>
                 {T.sound(!muted)}
               </Txt>
-            </Pressable>
-            <Pressable onPress={() => player.seekBy(-5)} hitSlop={12} accessibilityRole="button">
+            </Press>
+            <Press onPress={() => player.seekBy(-5)} hitSlop={12} aria-label={spokenLabel(T.back5)}>
               <Txt bold color={c.muted}>
                 {T.back5}
               </Txt>
-            </Pressable>
+            </Press>
           </>
         )}
       </View>
@@ -256,7 +257,7 @@ function ClipView({
             {onNext && <Btn label={onNext.label} onPress={onNext.onPress} />}
             <Btn label={T.readLesson(clip.ts)} onPress={onLesson} />
             <Btn label={T.replay} onPress={onReplay} />
-            <Btn label={T.backToVideos} onPress={onExit} />
+            <Btn label={T.backToVideos} a11y={T.tabs.videos} onPress={onExit} />
             {gained > 0 && <Pop text={`+${gained} XP`} color={c.amber} />}
           </ScrollView>
         )}
@@ -272,8 +273,8 @@ const s = themed(() =>
   StyleSheet.create({
     fill: { flex: 1, backgroundColor: c.bg },
     page: { padding: 16, gap: 12 },
-    row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: c.line },
-    top: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: c.line },
+    row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: c.line },
+    top: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: c.line },
     stage: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: '#000', overflow: 'hidden' },
     video: { width: '100%', height: '100%' },
     tap: { alignItems: 'center', justifyContent: 'center' },

@@ -4,11 +4,12 @@
 // Al acabar, cada jugador gana XP en su progreso y la partida se suma a la clasificación de todos.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { Platform, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 
 import * as feel from '../feel.ts';
-import { DOMAINS, SETTINGS, dayKey, type Lang, type Profile, type Question, type QuestionText } from '../game.ts';
+import { DOMAINS, SETTINGS, dayKey, type Lang, type Profile, type Question } from '../game.ts';
 import { STR, type Strings } from '../i18n.ts';
+import { speakable } from '../reading.ts';
 import {
   LIVE,
   addGame,
@@ -34,16 +35,18 @@ import {
   type LiveState,
   type Standing,
 } from '../live.ts';
+import { Listen, answerParts, questionParts } from '../listen.tsx';
 import { QUESTIONS } from '../questions.ts';
 import { EXAM_LEVEL } from '../questions-exam.ts';
 import { QUIZ_KEY } from '../rank.ts';
 import { openRoom, type Peer, type Room, type RoomStatus } from '../room.ts';
 import { useGuard } from '../shield.tsx';
 import { kvGet, kvPut, newPlayerId } from '../sync.ts';
-import { Bar, Btn, Panel, Rich, Tag, Txt, Typer, confirmAction } from '../term.tsx';
-import { c, domainColor, font, themed } from '../theme.ts';
+import { Announce, Box, Btn, Choice, Panel, Quit, Rich, Scroll, TIGHT, Tag, Txt, Typer, confirmAction } from '../term.tsx';
+import { c, domainColor, face, mono, px, themed } from '../theme.ts';
 import { Qr } from './link.tsx';
 import { inLang } from './misses.tsx';
+import { Option, stateOfOption } from './option.tsx';
 
 const BY_ID = new Map([...QUESTIONS, ...EXAM_LEVEL].map((q) => [q.id, q]));
 const XP_KEY = 'cca-quest:live-xp'; // partidas que ya dieron XP aquí, por si se recarga en la pantalla final
@@ -52,7 +55,8 @@ const TICK_MS = 250;
 const HEARTBEAT_MS = 3_000; // el presentador repite el estado: así nadie se queda atrás si se pierde un mensaje
 
 type Me = { id: string; name: string };
-type Setup = { source: 'level' | 'bank'; count: number; secs: number; play: boolean }; // play = el presentador también contesta
+// speed = contestar antes da más puntos; play = el presentador también contesta
+type Setup = { source: 'level' | 'bank'; count: number; secs: number; speed: boolean; play: boolean };
 
 /** Dónde se entra desde el móvil: la web de esta misma página o, desde la app, la de GitHub Pages. */
 const joinBase = () => (Platform.OS === 'web' && typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}` : WEB);
@@ -81,7 +85,7 @@ export function Live({
   });
   const [typed, setTyped] = useState(code ? showRoom(code) : '');
   const [name, setName] = useState(profile?.name ?? '');
-  const [setup, setSetup] = useState<Setup>({ source: 'level', count: LIVE.count, secs: LIVE.limit, play: true }); // el presentador también contesta salvo que diga que no
+  const [setup, setSetup] = useState<Setup>({ source: 'level', count: LIVE.count, secs: LIVE.limit, speed: true, play: true }); // el presentador también contesta salvo que diga que no
 
   const running = mode.kind !== 'menu';
   useEffect(() => onRunning(running), [running, onRunning]);
@@ -103,11 +107,16 @@ export function Live({
     setMode({ kind: 'play', code: room, me: meNow() });
   };
 
+  const yesNo = [
+    { value: false, label: T.liveNo },
+    { value: true, label: T.liveYes },
+  ];
+
   if (mode.kind === 'host') return <Host setup={mode.setup} me={mode.me} lang={lang} onXp={onXp} onExit={() => setMode({ kind: 'menu' })} />;
   if (mode.kind === 'play') return <Play code={mode.code} me={mode.me} lang={lang} onXp={onXp} onExit={() => setMode({ kind: 'menu' })} />;
 
   return (
-    <ScrollView contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
+    <Scroll contentContainerStyle={s.page} keyboardShouldPersistTaps="handled">
       <Typer text="$ cca-quest live" bold color={c.cyan} />
       <Txt size={12} color={c.muted}>
         {T.liveIntro}
@@ -119,16 +128,18 @@ export function Live({
             value={typed}
             onChangeText={setTyped}
             placeholder={T.liveCodePh}
+            aria-label={T.liveCodePh}
             placeholderTextColor={c.muted}
             autoCapitalize="characters"
             autoCorrect={false}
             maxLength={12}
-            style={[s.input, s.codeInput]}
+            style={[s.input, s.codeInput, !typed && TIGHT]}
           />
           <TextInput
             value={name}
             onChangeText={setName}
             placeholder={T.liveNamePh}
+            aria-label={T.liveNamePh}
             placeholderTextColor={c.muted}
             autoCorrect={false}
             maxLength={LIVE.maxName + 4}
@@ -164,12 +175,15 @@ export function Live({
           value={setup.secs}
           onChange={(secs) => setSetup({ ...setup, secs })}
         />
+        <Choice label={T.liveSpeed} options={yesNo} value={setup.speed} onChange={(speed) => setSetup({ ...setup, speed })} />
+        {!setup.speed && (
+          <Txt size={12} color={c.muted} style={{ marginTop: 6 }}>
+            {T.liveFlat(LIVE.flat)}
+          </Txt>
+        )}
         <Choice
           label={T.liveHostPlay}
-          options={[
-            { value: false, label: T.liveNo },
-            { value: true, label: T.liveYes },
-          ]}
+          options={yesNo}
           value={setup.play}
           onChange={(play) => setSetup({ ...setup, play })}
         />
@@ -178,6 +192,7 @@ export function Live({
             value={name}
             onChangeText={setName}
             placeholder={T.liveNamePh}
+            aria-label={T.liveNamePh}
             placeholderTextColor={c.muted}
             autoCorrect={false}
             maxLength={LIVE.maxName + 4}
@@ -196,38 +211,8 @@ export function Live({
         />
       </Panel>
 
-      <Btn label="$ cd ~" onPress={onExit} />
-    </ScrollView>
-  );
-}
-
-/** Fila de opciones entre corchetes, como el selector de idioma. */
-function Choice<V extends string | number | boolean>({
-  label,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  options: { value: V; label: string }[];
-  value: V;
-  onChange: (v: V) => void;
-}) {
-  return (
-    <View style={s.choiceRow}>
-      <Txt size={12} color={c.muted} style={{ width: 92 }}>
-        {label}
-      </Txt>
-      <View style={s.choice}>
-        {options.map((o) => (
-          <Pressable key={String(o.value)} onPress={() => onChange(o.value)} hitSlop={6} style={[s.choiceItem, o.value === value && { backgroundColor: c.green }]}>
-            <Txt size={12} bold color={o.value === value ? c.bg : c.muted}>
-              {o.label}
-            </Txt>
-          </Pressable>
-        ))}
-      </View>
-    </View>
+      <Btn label="$ cd ~" a11y={T.home} onPress={onExit} />
+    </Scroll>
   );
 }
 
@@ -257,10 +242,8 @@ function Host({ setup, me, lang, onXp, onExit }: { setup: Setup; me: Me | null; 
   const pool = setup.source === 'level' ? EXAM_LEVEL : QUESTIONS;
   const [code] = useState(() => newRoom());
   // Si el presentador juega, entra desde el principio como uno más (y sigue en "otra partida").
-  const [game, setGame] = useState(() => {
-    const g = newGame(pool, setup.count, setup.secs);
-    return me ? join(g, me.id, me.name) : g;
-  });
+  const fresh = () => newGame(pool, setup.count, setup.secs, Math.random, !setup.speed);
+  const [game, setGame] = useState(() => (me ? join(fresh(), me.id, me.name) : fresh()));
   const [peers, setPeers] = useState<Peer[]>([]);
   const [status, setStatus] = useState<RoomStatus>('connecting');
   const room = useRef<Room | null>(null);
@@ -341,11 +324,7 @@ function Host({ setup, me, lang, onXp, onExit }: { setup: Setup; me: Me | null; 
   return (
     <View style={s.fill}>
       <View style={s.top}>
-        <Pressable onPress={quit} hitSlop={12}>
-          <Txt bold color={c.muted}>
-            [x]
-          </Txt>
-        </Pressable>
+        <Quit label={T.leave} onPress={quit} />
         <Txt bold size={14 * k} color={c.cyan}>
           {showRoom(code)}
         </Txt>
@@ -370,7 +349,7 @@ function Host({ setup, me, lang, onXp, onExit }: { setup: Setup; me: Me | null; 
         )}
       </View>
 
-      <ScrollView contentContainerStyle={[s.page, s.wide, { paddingBottom: 40 }]} key={`${game.phase}-${game.i}`}>
+      <Scroll contentContainerStyle={[s.page, s.wide, { paddingBottom: 40 }]} key={`${game.phase}-${game.i}`}>
         {game.phase === 'lobby' && (
           <>
             <Typer text="$ cca-quest live --host" bold color={c.cyan} />
@@ -380,7 +359,8 @@ function Host({ setup, me, lang, onXp, onExit }: { setup: Setup; me: Me | null; 
                   <Txt size={14 * k} color={c.muted}>
                     {T.liveJoinAt(shortUrl(url))}
                   </Txt>
-                  <Txt bold size={52 * k} color={c.green} style={{ letterSpacing: 8, fontFamily: font.bold }}>
+                  {/* Siempre con la letra del terminal: en ella no se confunde ninguna letra con otra. */}
+                  <Txt bold size={52 * k} color={c.green} style={[mono(true), s.code, { fontSize: 52 * k, lineHeight: 70 * k }]}>
                     {showRoom(code)}
                   </Txt>
                 </View>
@@ -403,6 +383,11 @@ function Host({ setup, me, lang, onXp, onExit }: { setup: Setup; me: Me | null; 
             <Txt size={12} color={c.muted}>
               {T.liveSetup(setup.source === 'level' ? T.liveLevel : T.liveBank, game.qids.length, setup.secs)}
             </Txt>
+            {game.flat && (
+              <Txt size={12} color={c.muted}>
+                {T.liveFlat(LIVE.flat)}
+              </Txt>
+            )}
             <Txt size={12} color={c.amber}>
               {hint}
             </Txt>
@@ -419,9 +404,10 @@ function Host({ setup, me, lang, onXp, onExit }: { setup: Setup; me: Me | null; 
 
         {q && (
           <>
-            <Head q={q} tx={inLang(q, lang)} k={k} />
+            <Head q={q} lang={lang} order={state.order} right={state.right} mine={myPick} k={k} />
             <Options
-              tx={inLang(q, lang)}
+              q={q}
+              lang={lang}
               order={state.order}
               right={state.right}
               mine={myPick}
@@ -440,7 +426,7 @@ function Host({ setup, me, lang, onXp, onExit }: { setup: Setup; me: Me | null; 
             {game.phase === 'reveal' && (
               <>
                 <Panel title={T.remember} color={c.amber} titleColor={c.amber}>
-                  <Rich text={inLang(q, lang).rule} bold size={14 * k} color={c.amber} />
+                  <Rich text={inLang(q, lang).rule} bold size={14 * k} color={c.amber} say={`${q.id}:rule`} />
                 </Panel>
                 <Board board={state.board} T={T} me={me?.id} max={5} gained k={k} />
               </>
@@ -450,7 +436,7 @@ function Host({ setup, me, lang, onXp, onExit }: { setup: Setup; me: Me | null; 
 
         {game.phase === 'end' && (
           <>
-            <Over T={T} k={k} />
+            <Box text={T.liveOver} color={c.amber} size={18 * k} />
             {earned !== null && (
               <Txt bold size={16 * k} color={c.amber}>
                 {T.liveXp(earned)}
@@ -461,13 +447,13 @@ function Host({ setup, me, lang, onXp, onExit }: { setup: Setup; me: Me | null; 
               kind="primary"
               label={T.liveAgain}
               onPress={() =>
-                setGame((g) => Object.entries(g.players).reduce((acc, [pid, x]) => join(acc, pid, x.name), newGame(pool, setup.count, setup.secs)))
+                setGame((g) => Object.entries(g.players).reduce((acc, [pid, x]) => join(acc, pid, x.name), fresh()))
               }
             />
-            <Btn label="$ exit" onPress={onExit} />
+            <Btn label="$ exit" a11y={T.leave} onPress={onExit} />
           </>
         )}
-      </ScrollView>
+      </Scroll>
 
       {/* Abajo y siempre a mano, para no tener que bajar hasta el final mientras se comenta. */}
       {(game.phase === 'question' || game.phase === 'reveal') && (
@@ -596,6 +582,10 @@ function Play({ code, me, lang, onXp, onExit }: { code: string; me: Me; lang: La
   const rank = state ? rankOf(state.board, me.id) : 0;
   const myStanding = state?.board.find((x) => x.id === me.id);
 
+  const verdict = ok ? T.liveRight(myStanding?.gained ?? 0) : counted ? T.liveWrong : picked === undefined ? T.liveNoPick : T.liveLate;
+  const right = q && state && state.right !== null ? inLang(q, lang).options[state.order[state.right]] : undefined;
+  const said = state?.phase !== 'reveal' ? '' : [verdict, ...(ok || !right ? [] : [`${T.rightSaid}: ${right}`])].join('. ');
+
   let notice: string | null = null;
   if (status === 'connecting') notice = T.liveConnecting;
   else if (status === 'error') notice = T.liveOffline;
@@ -604,11 +594,7 @@ function Play({ code, me, lang, onXp, onExit }: { code: string; me: Me; lang: La
   return (
     <View style={s.fill}>
       <View style={s.top}>
-        <Pressable onPress={onExit} hitSlop={12}>
-          <Txt bold color={c.muted}>
-            [x]
-          </Txt>
-        </Pressable>
+        <Quit label={T.leave} onPress={onExit} />
         <Txt bold color={c.cyan}>
           {showRoom(code)}
         </Txt>
@@ -622,7 +608,8 @@ function Play({ code, me, lang, onXp, onExit }: { code: string; me: Me; lang: La
         {state?.phase === 'question' && <Clock deadline={deadline} />}
       </View>
 
-      <ScrollView contentContainerStyle={[s.page, { paddingBottom: 40 }]} key={state ? `${state.phase}-${state.i}` : 'wait'}>
+      <Announce text={speakable(said, lang)} />
+      <Scroll contentContainerStyle={[s.page, { paddingBottom: 40 }]} key={state ? `${state.phase}-${state.i}` : 'wait'}>
         {notice && <Txt color={status === 'error' ? c.red : c.muted}>{`> ${notice}`}</Txt>}
 
         {(!state || state.phase === 'lobby') && host && (
@@ -643,6 +630,11 @@ function Play({ code, me, lang, onXp, onExit }: { code: string; me: Me; lang: La
                 </View>
               </Panel>
             )}
+            {state?.flat && (
+              <Txt size={12} color={c.muted}>
+                {T.liveFlat(LIVE.flat)}
+              </Txt>
+            )}
             <Txt color={c.muted}>{T.liveWaitStart}</Txt>
           </>
         )}
@@ -654,16 +646,17 @@ function Play({ code, me, lang, onXp, onExit }: { code: string; me: Me; lang: La
                 <Panel color={ok ? c.green : c.red}>
                   <Txt bold size={18} color={ok ? c.green : c.red}>
                     {'> '}
-                    {ok ? T.liveRight(myStanding?.gained ?? 0) : counted ? T.liveWrong : picked === undefined ? T.liveNoPick : T.liveLate}
+                    {verdict}
                   </Txt>
                   {rank > 0 && myStanding && <Txt color={c.text}>{T.liveRank(rank, state.board.length, myStanding.score)}</Txt>}
                 </Panel>
                 <Board board={state.board} T={T} me={me.id} gained />
               </>
             )}
-            <Head q={q} tx={inLang(q, lang)} />
+            <Head q={q} lang={lang} order={state.order} right={state.right} mine={picked} />
             <Options
-              tx={inLang(q, lang)}
+              q={q}
+              lang={lang}
               order={state.order}
               right={state.right}
               mine={picked}
@@ -676,7 +669,7 @@ function Play({ code, me, lang, onXp, onExit }: { code: string; me: Me; lang: La
             {state.phase === 'question' && <Board board={state.board} T={T} me={me.id} />}
             {state.phase === 'reveal' && (
               <Panel title={T.remember} color={c.amber} titleColor={c.amber}>
-                <Rich text={inLang(q, lang).rule} bold color={c.amber} />
+                <Rich text={inLang(q, lang).rule} bold color={c.amber} say={`${q.id}:rule`} />
               </Panel>
             )}
           </>
@@ -684,7 +677,7 @@ function Play({ code, me, lang, onXp, onExit }: { code: string; me: Me; lang: La
 
         {state?.phase === 'end' && (
           <>
-            <Over T={T} />
+            <Box text={T.liveOver} color={c.amber} />
             {myStanding && (
               <Txt bold size={16} color={c.green}>
                 {T.liveRank(rank, state.board.length, myStanding.score)} · {T.liveRightN(myStanding.right, state.n)}
@@ -696,29 +689,37 @@ function Play({ code, me, lang, onXp, onExit }: { code: string; me: Me; lang: La
               </Txt>
             )}
             <Board board={state.board} T={T} me={me.id} />
-            <Btn label="$ exit" onPress={onExit} />
+            <Btn label="$ exit" a11y={T.leave} onPress={onExit} />
           </>
         )}
-      </ScrollView>
+      </Scroll>
     </View>
   );
 }
 
 // --- Piezas ---
 
-/** Escenario y pregunta, con su escenario oficial, dominio y tarea. */
-function Head({ q, tx, k = 1 }: { q: Question; tx: QuestionText; k?: number }) {
+type Shown = { q: Question; lang: Lang; order: number[]; right: number | null; mine?: number; k?: number }; // right y mine, posiciones
+
+/** Escenario y pregunta, con su escenario oficial, dominio y tarea. Y para oírla: antes, la pregunta; corregida, el porqué. */
+function Head({ q, lang, order, right, mine, k = 1 }: Shown) {
   const dom = DOMAINS.find((d) => d.id === q.domain)!;
+  const tx = inLang(q, lang);
   return (
     <>
       <Panel title={q.setting ? SETTINGS[q.setting].name.toLowerCase() : 'scenario'} color={domainColor[q.domain]} titleColor={domainColor[q.domain]}>
         <View style={s.tags}>
           <Tag label={`d${dom.n} ${dom.short.toLowerCase()}`} color={domainColor[q.domain]} />
           {q.ts && <Tag label={`task ${q.ts}`} />}
+          {right === null ? (
+            <Listen parts={questionParts(q.id, tx, order, lang)} lang={lang} style={{ marginLeft: 'auto' }} />
+          ) : (
+            <Listen parts={answerParts(q.id, tx, [order[right]], mine === undefined ? [] : [order[mine]], lang)} lang={lang} label={STR[lang].listenWhy} style={{ marginLeft: 'auto' }} />
+          )}
         </View>
-        <Rich text={tx.scenario} size={15 * k} />
+        <Rich text={tx.scenario} size={15 * k} say={`${q.id}:scenario`} />
       </Panel>
-      <Rich text={`? ${tx.ask}`} bold size={15 * k} color={c.green} />
+      <Rich text={`? ${tx.ask}`} bold size={15 * k} color={c.green} say={`${q.id}:ask`} />
     </>
   );
 }
@@ -727,64 +728,27 @@ function Head({ q, tx, k = 1 }: { q: Question; tx: QuestionText; k?: number }) {
  * Las opciones en el orden de la partida, con la misma letra en todas las pantallas. Al corregir:
  * la buena en verde, la tuya en rojo si fallaste, cuántos eligieron cada una y el porqué.
  */
-function Options({
-  tx,
-  order,
-  right,
-  mine,
-  tally,
-  onPick,
-  k = 1,
-}: {
-  tx: QuestionText;
-  order: number[];
-  right: number | null;
-  mine?: number;
-  tally?: number[];
-  onPick?: (pos: number) => void;
-  k?: number;
-}) {
-  const shown = right !== null;
-  const votes = tally ? tally.reduce((a, b) => a + b, 0) : 0;
+function Options({ q, lang, order, right, mine, tally, onPick, k = 1 }: Shown & { tally?: number[]; onPick?: (pos: number) => void }) {
+  const tx = inLang(q, lang);
+  const total = tally ? tally.reduce((a, b) => a + b, 0) : 0;
   return (
-    <View style={{ gap: 8 }}>
-      {order.map((orig, pos) => {
-        const good = shown && pos === right;
-        const bad = shown && pos === mine && !good;
-        const chosen = !shown && pos === mine;
-        const tone = good ? c.green : bad ? c.red : chosen ? c.cyan : shown ? c.line : c.lineHi;
-        return (
-          <Pressable
-            key={pos}
-            disabled={!onPick || mine !== undefined}
-            onPress={() => onPick?.(pos)}
-            style={({ pressed }) => [
-              s.opt,
-              { borderColor: tone },
-              (good || chosen) && { backgroundColor: c.greenBg },
-              bad && { backgroundColor: c.redBg },
-              shown && !good && !bad && { opacity: 0.6 },
-              pressed && { backgroundColor: c.greenBg },
-            ]}
-          >
-            <View style={s.optRow}>
-              <Txt bold size={14 * k} color={good ? c.green : bad ? c.red : chosen ? c.cyan : c.muted}>
-                [{good ? '✓' : bad ? '✗' : 'ABCDE'[pos]}]
-              </Txt>
-              <Rich text={tx.options[orig]} size={14 * k} style={{ flex: 1 }} />
-            </View>
-            {tally && shown && (
-              <View style={[s.votes, { marginLeft: 36 * k }]}>
-                <Bar value={votes ? tally[pos] / votes : 0} width={12} color={good ? c.green : c.muted} />
-                <Txt bold size={13 * k} color={good ? c.green : c.muted}>
-                  {` ${tally[pos]}`}
-                </Txt>
-              </View>
-            )}
-            {shown && <Rich text={`└ ${tx.why[orig]}`} size={12 * k} color={good ? c.text : c.muted} style={{ marginLeft: 36 * k }} />}
-          </Pressable>
-        );
-      })}
+    <View role="radiogroup" style={{ gap: 8 }}>
+      {order.map((orig, pos) => (
+        <Option
+          key={pos}
+          T={STR[lang]}
+          id={q.id}
+          orig={orig}
+          pos={pos}
+          text={tx.options[orig]}
+          why={tx.why[orig]}
+          state={stateOfOption(right !== null, pos === right, pos === mine)}
+          kind="radio"
+          onPress={onPick && mine === undefined ? () => onPick(pos) : undefined}
+          votes={tally && { n: tally[pos], share: total ? tally[pos] / total : 0 }}
+          k={k}
+        />
+      ))}
     </View>
   );
 }
@@ -820,7 +784,7 @@ function Board({ board, T, me, max, gained, k = 1 }: { board: Standing[]; T: Str
     <Panel title={T.liveBoard}>
       {board.slice(0, max).map((x, i) => (
         <View key={x.id} style={s.boardRow}>
-          <Txt bold size={14 * k} color={i === 0 ? c.amber : c.muted} style={{ width: 44 * k }}>
+          <Txt bold size={14 * k} color={i === 0 ? c.amber : c.muted} style={{ width: px(44 * k) }}>
             {MEDALS[i] ?? `#${i + 1}`}
           </Txt>
           <Txt bold={x.id === me} size={14 * k} color={x.id === me ? c.cyan : c.text} style={{ flex: 1 }}>
@@ -840,15 +804,6 @@ function Board({ board, T, me, max, gained, k = 1 }: { board: Standing[]; T: Str
   );
 }
 
-function Over({ T, k = 1 }: { T: Strings; k?: number }) {
-  const line = '═'.repeat(T.liveOver.length + 2);
-  return (
-    <Txt bold size={18 * k} color={c.amber} style={{ textAlign: 'center', marginVertical: 10 }}>
-      {`╔${line}╗\n║ ${T.liveOver} ║\n╚${line}╝`}
-    </Txt>
-  );
-}
-
 const s = themed(() =>
   StyleSheet.create({
     fill: { flex: 1, backgroundColor: c.bg },
@@ -856,27 +811,22 @@ const s = themed(() =>
     wide: { width: '100%', maxWidth: 1100, alignSelf: 'center' },
     bottom: { borderTopWidth: 1, borderTopColor: c.lineHi, backgroundColor: c.panel, paddingHorizontal: 16, paddingVertical: 10 },
     bottomRow: { flexDirection: 'row', gap: 10, alignItems: 'flex-start' },
-    top: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: c.line },
-    tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
-    opt: { borderWidth: 1, borderRadius: 3, padding: 12, gap: 6, backgroundColor: c.panel },
-    optRow: { flexDirection: 'row', gap: 10 },
-    votes: { flexDirection: 'row', alignItems: 'center' },
+    top: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: c.line },
+    tags: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginBottom: 8 },
+    code: { letterSpacing: 8 },
     lobby: { gap: 16, alignItems: 'center' },
     names: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
     boardRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 3 },
-    choiceRow: { flexDirection: 'row', alignItems: 'center', marginTop: 10 },
-    choice: { flexDirection: 'row', borderWidth: 1, borderColor: c.lineHi, borderRadius: 3, overflow: 'hidden', flexWrap: 'wrap' },
-    choiceItem: { paddingHorizontal: 10, paddingVertical: 5 },
     input: {
       borderWidth: 1,
       borderColor: c.lineHi,
       borderRadius: 3,
       color: c.text,
-      fontFamily: font.regular,
-      fontSize: 15,
+      ...face(),
+      fontSize: px(15),
       paddingHorizontal: 10,
       paddingVertical: 9,
     },
-    codeInput: { fontFamily: font.bold, fontSize: 20, letterSpacing: 6 },
+    codeInput: { ...mono(true), fontSize: px(20), letterSpacing: 6 },
   }),
 );

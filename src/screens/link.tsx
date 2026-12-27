@@ -9,7 +9,7 @@ import type { Lang } from '../game.ts';
 import { STR } from '../i18n.ts';
 import { newPairCode, pairedChannel, parseCode, QR_PREFIX, showCode, type useSync } from '../sync.ts';
 import { Btn, Panel, Txt } from '../term.tsx';
-import { c, font, themed } from '../theme.ts';
+import { c, face, px, themed } from '../theme.ts';
 
 type Sync = ReturnType<typeof useSync>;
 
@@ -27,7 +27,7 @@ export function Qr({ value, size = 220 }: { value: string; size?: number }) {
   }, [value]);
   const cell = Math.floor(size / (rows.length + 8));
   return (
-    <View style={[s.qr, { padding: cell * 4 }]}>
+    <View accessible role="img" aria-label="QR" style={[s.qr, { padding: cell * 4 }]}>
       {rows.map((row, r) => (
         <View key={r} style={{ flexDirection: 'row' }}>
           {row.map((dark, col) => (
@@ -166,6 +166,7 @@ export function SyncPanel({ lang, sync }: { lang: Lang; sync: Sync }) {
               value={typed}
               onChangeText={setTyped}
               placeholder={T.linkPlaceholder}
+              aria-label={T.linkPlaceholder}
               placeholderTextColor={c.muted}
               autoCapitalize="none"
               autoCorrect={false}
@@ -196,17 +197,18 @@ export function SyncPanel({ lang, sync }: { lang: Lang; sync: Sync }) {
 
 const s = themed(() =>
   StyleSheet.create({
-    row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
     qr: { backgroundColor: '#fff', borderRadius: 4 },
     camera: { width: '100%', aspectRatio: 1, borderRadius: 4, overflow: 'hidden' },
     input: {
       flex: 1,
+      minWidth: px(150), // en la web el campo trae un ancho propio; con la letra grande, el botón baja a otra línea
       borderWidth: 1,
       borderColor: c.lineHi,
       borderRadius: 3,
       color: c.text,
-      fontFamily: font.regular,
-      fontSize: 14,
+      ...face(),
+      fontSize: px(14),
       paddingHorizontal: 10,
       paddingVertical: 8,
     },

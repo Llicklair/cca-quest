@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, TextInput, View, useWindowDimensions } from 'react-native';
 
 import * as feel from '../feel.ts';
 import {
@@ -18,6 +18,7 @@ import {
   isRight,
   isWeighted,
   levelExam,
+  mostToGain,
   pickedOf,
   previousAttempt,
   replayExam,
@@ -31,15 +32,19 @@ import {
 } from '../game.ts';
 import { examPrompt, studyPrompt } from '../ask.ts';
 import { STR } from '../i18n.ts';
+import { Listen, answerParts, questionParts } from '../listen.tsx';
+import { useReading } from '../prefs.ts';
+import { examSecs, speakable, splitFrom, spokenLabel } from '../reading.ts';
 import { AskButton, AskClaude, MissCard, inLang } from './misses.tsx';
+import { Option, stateOfOption } from './option.tsx';
 import { BANK, CALIBRATION, LEVEL_BANK, LEVEL_BANK_60 } from '../bank.ts';
 import { TRAPS, calibReport, canCheck, trapOf } from '../calibration.ts';
 import { QUESTIONS } from '../questions.ts';
 import { useGuard } from '../shield.tsx';
 import { studyRecord } from '../study.ts';
 import { trapPrompt } from '../trap.ts';
-import { Bar, BounceIn, Btn, Cmd, Panel, Rich, Tag, Txt, Typer, confirmAction } from '../term.tsx';
-import { c, domainColor, font, themed } from '../theme.ts';
+import { Announce, Bar, BounceIn, Btn, Cmd, Panel, Press, Rich, Scroll, TIGHT, Tag, Top, Txt, Typer, caps, confirmAction } from '../term.tsx';
+import { c, domainColor, px, reading, themed, typeset } from '../theme.ts';
 
 // picked = índice original, o máscara en las de respuesta múltiple; flag y note, lo marcado y comentado para revisar;
 // sure: seguro (true), dudo (false) o sin marcar; shown, ya corregida al momento (la respuesta queda fija).
@@ -112,9 +117,18 @@ export function Exam({
   const [showRight, setShowRight] = useState(false); // en el informe, las acertadas también
   const [allExams, setAllExams] = useState(false); // el historial entero y no solo los últimos
   const { width } = useWindowDimensions();
-  const wide = width >= 900 && !wrapped;
+  const settings = useReading();
+  const wide = width >= splitFrom(settings) && !wrapped;
+  // Con la letra grande, en un móvil la barra de abajo se comería media pantalla: solo lleva los botones, y los
+  // puntos y la cuenta van al final de la página.
+  const slim = !wide && settings.scale >= 1.3;
   const T = STR[p.lang];
   const text = (q: Question) => inLang(q, p.lang);
+  // El tiempo extra de los ajustes de lectura, como el que se puede pedir para el examen real. Un simulacro a
+  // medias se alarga si lo subes, pero bajarlo no te quita tiempo.
+  const { extra } = settings;
+  const secsFor = (n: number) => examSecs(n, extra);
+  const limitOf = (d: { limit: number }, n: number) => Math.max(d.limit, secsFor(n));
 
   const draftOf = (r: Run, secs: number): ExamDraft => ({
     label: r.label,
@@ -179,8 +193,16 @@ export function Exam({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [running]);
 
+  // Con el simulacro en marcha también se puede subir, con el Aa de la cabecera.
+  useEffect(() => {
+    const r = runRef.current;
+    if (r && limitOf(r, r.slots.length) > r.limit) update({ ...r, limit: limitOf(r, r.slots.length) });
+    // limitOf y update solo usan `extra` y la ref
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [extra]);
+
   const begin = (label: string, qs: Question[], per: number) => {
-    const r: Run = { label, slots: toSlots(qs), i: 0, per, limit: qs.length * EXAM.secsPerQuestion };
+    const r: Run = { label, slots: toSlots(qs), i: 0, per, limit: secsFor(qs.length) };
     update(r);
     elapsedRef.current = 0;
     setElapsed(0);
@@ -197,7 +219,7 @@ export function Exam({
         ? [{ q, order: d.orders[k], picked: d.picked[k], flag: d.flags?.[k], note: d.notes?.[k] || undefined, sure: d.sure?.[k] ?? null, shown: d.shown?.[k] || undefined }]
         : [];
     });
-    update({ label: d.label, slots, i: Math.min(d.i, slots.length - 1), per: perOf(d.label), limit: d.limit });
+    update({ label: d.label, slots, i: Math.min(d.i, slots.length - 1), per: perOf(d.label), limit: limitOf(d, slots.length) });
     elapsedRef.current = d.elapsed;
     setElapsed(d.elapsed);
     setPhase({ kind: 'run' });
@@ -292,15 +314,20 @@ export function Exam({
     // Preguntas que has contestado alguna vez, en simulacros o en rondas: lo que lee "dónde fallo".
     const answered = [...BANK, ...LEVEL_BANK].filter((q) => p.cards[q.id]?.seen).length;
     return (
-      <ScrollView key="menu" contentContainerStyle={s.page}>
+      <Scroll key="menu" contentContainerStyle={s.page}>
         <Typer text="$ cca-quest exam --list" bold color={c.green} />
+        {extra > 1 && (
+          <Txt size={12} color={c.amber}>
+            {T.extraOn(T.times(extra), T.decimal((EXAM.secsPerQuestion * extra) / 60))}
+          </Txt>
+        )}
 
         {d && (
           <Panel title={T.inProgress} color={c.amber} titleColor={c.amber}>
             <Txt bold color={c.amber}>
               {T.draftLine(T.examLabel(d.label), d.i + 1, d.ids.length, d.picked.filter((x) => x !== null).length)}
             </Txt>
-            <Txt color={c.muted}>{T.leftPaused(clock(Math.max(0, d.limit - d.elapsed)))}</Txt>
+            <Txt color={c.muted}>{T.leftPaused(clock(Math.max(0, limitOf(d, d.ids.length) - d.elapsed)))}</Txt>
             <View style={{ flexDirection: 'row', gap: 10, marginTop: 10 }}>
               <Btn kind="amber" label={T.resume} onPress={() => resume(d)} style={{ flex: 2 }} />
               <Btn kind="danger" label={T.discard} onPress={() => onSaveDraft(null)} style={{ flex: 1 }} />
@@ -308,7 +335,7 @@ export function Exam({
           </Panel>
         )}
 
-        <Panel title={T.fullMock(clock(60 * EXAM.secsPerQuestion))}>
+        <Panel title={T.fullMock(clock(secsFor(60)))}>
           <Txt size={12} color={c.muted} style={{ marginBottom: 6 }}>
             {T.fullNote}
           </Txt>
@@ -342,7 +369,7 @@ export function Exam({
           </Txt>
           <ExamRow
             title={T.examLabel(EXAM_LEVEL_60_LABEL)}
-            sub={T.level60Sub(clock(LEVEL_60.length * EXAM.secsPerQuestion), LEVEL_60_PER)}
+            sub={T.level60Sub(clock(secsFor(LEVEL_60.length)), LEVEL_60_PER)}
             best={bestScore(p, EXAM_LEVEL_60_LABEL)}
             bestLabel={T.bestPct}
             disabled={Boolean(d) || LEVEL_60.length === 0}
@@ -350,7 +377,7 @@ export function Exam({
           />
           <ExamRow
             title={T.examLabel(EXAM_LEVEL_LABEL)}
-            sub={T.levelAllSub(LEVEL.length, clock(LEVEL.length * EXAM.secsPerQuestion), LEVEL_PER)}
+            sub={T.levelAllSub(LEVEL.length, clock(secsFor(LEVEL.length)), LEVEL_PER)}
             best={bestScore(p, EXAM_LEVEL_LABEL)}
             bestLabel={T.bestPct}
             disabled={Boolean(d) || LEVEL.length === 0}
@@ -368,7 +395,7 @@ export function Exam({
               <ExamRow
                 key={label}
                 title={T.examLabel(label)}
-                sub={T.calibSub(clock(qs.length * EXAM.secsPerQuestion))}
+                sub={T.calibSub(clock(secsFor(qs.length)))}
                 best={bestScore(p, label)}
                 bestLabel={T.bestPct}
                 disabled={Boolean(d) || qs.length === 0}
@@ -378,7 +405,7 @@ export function Exam({
           })}
         </Panel>
 
-        <Panel title={T.quickTitle(clock(20 * EXAM.secsPerQuestion))}>
+        <Panel title={T.quickTitle(clock(secsFor(20)))}>
           <ExamRow
             title={T.examLabel('quick')}
             sub={T.quickSub}
@@ -404,18 +431,18 @@ export function Exam({
               const ok = score >= EXAM.target * 100;
               const open = canOpen(e);
               return (
-                <Pressable
+                <Press
                   key={k}
                   onPress={() => openPast(e)}
                   disabled={!open}
-                  accessibilityRole="button"
+                  aria-label={`${T.examLabel(e.label)}, ${e.day}, ${score}%`}
                   accessibilityHint={open ? T.openPast : T.noReplay}
                   style={({ pressed }) => [s.histRow, s.histPress, pressed && { backgroundColor: c.greenBg }]}
                 >
-                  <Txt color={c.muted} style={{ width: 52 }}>
+                  <Txt color={c.muted} style={{ width: px(52) }}>
                     {e.day.slice(5)}
                   </Txt>
-                  <Txt style={{ width: 92 }}>{T.examLabel(e.label)}</Txt>
+                  <Txt style={{ width: px(92) }}>{T.examLabel(e.label)}</Txt>
                   <Bar value={frac} width={8} color={ok ? c.green : c.amber} />
                   <Txt bold color={ok ? c.green : c.amber}>
                     {String(score).padStart(3)}%
@@ -423,7 +450,7 @@ export function Exam({
                   <Txt bold color={open ? c.cyan : c.line} style={{ marginLeft: 'auto' }}>
                     ▶
                   </Txt>
-                </Pressable>
+                </Press>
               );
             })
           )}
@@ -445,7 +472,7 @@ export function Exam({
           <Txt size={12} color={c.muted} style={{ marginBottom: 8 }}>
             {T.trapBody}
           </Txt>
-          <AskButton lang={p.lang} label={T.trapBtn} prompt={() => trapPrompt(p.lang, answered > 0 ? studyRecord(p, p.lang) : undefined)} />
+          <AskButton exact lang={p.lang} label={T.trapBtn} prompt={() => trapPrompt(p.lang, answered > 0 ? studyRecord(p, p.lang) : undefined)} />
         </Panel>
         {(answered > 0 || p.exams.length > 0) && (
           <Panel title={T.weakTitle} color={c.cyan} titleColor={c.cyan}>
@@ -455,8 +482,8 @@ export function Exam({
             <AskButton lang={p.lang} label={T.weakBtn} prompt={() => studyPrompt(p.lang, studyRecord(p, p.lang))} />
           </Panel>
         )}
-        <Btn label="$ cd ~" onPress={onExit} />
-      </ScrollView>
+        <Btn label="$ cd ~" a11y={T.home} onPress={onExit} />
+      </Scroll>
     );
   }
 
@@ -481,21 +508,29 @@ export function Exam({
     const twinAt = slot.q.pair ? run.slots.findIndex((x) => x.q.id === slot.q.pair) : -1;
     // Contestada y sin corregir: el botón de abajo corrige en vez de pasar a la siguiente.
     const pending = calib && !shown && slot.picked !== null;
+    const tx = text(slot.q);
+    const rights = rightOf(slot.q);
+    const picked = slot.picked === null ? [] : pickedOf(slot.q, slot.picked);
+    const verdict = ok ? T.calibOk : T.calibWrong;
+    const said = shown ? [verdict, ...(ok ? [] : rights.map((i) => `${T.rightSaid}: ${tx.options[i]}`))].join('. ') : T.questionOf(run.i + 1, run.slots.length);
 
     const scenario = (
       <>
-        {slot.q.setting && (
-          <Txt bold size={12} color={firstOfScenario ? c.amber : c.muted}>
-            {T.scenarioOf(T.examLabel(run.label), scenarioIdx + 1, Math.ceil(run.slots.length / run.per), SETTINGS[slot.q.setting].name.toLowerCase())}
-          </Txt>
-        )}
+        <Top style={s.qHead}>
+          {slot.q.setting && (
+            <Txt bold size={12} color={firstOfScenario ? c.amber : c.muted} style={{ flexShrink: 1 }}>
+              {T.scenarioOf(T.examLabel(run.label), scenarioIdx + 1, Math.ceil(run.slots.length / run.per), SETTINGS[slot.q.setting].name.toLowerCase())}
+            </Txt>
+          )}
+          {!shown && <Listen parts={questionParts(slot.q.id, tx, slot.order, p.lang, rights.length)} lang={p.lang} style={{ marginLeft: 'auto' }} />}
+        </Top>
         <Panel color={c.lineHi}>
           <Txt bold size={13} color={domainColor[slot.q.domain]} style={{ marginBottom: 8 }}>
             {T.domainOf(dom.n, dom.name)}
           </Txt>
           {/* En la calibración, la frase del caso que decide sale resaltada desde el principio: es un
               entrenamiento para aprender a fijarse en ella y reconocerla cuando salga una parecida. */}
-          <Rich text={text(slot.q).scenario} size={15} mark={calib ? [text(slot.q).clue] : undefined} />
+          <Rich text={tx.scenario} size={15} mark={calib ? [tx.clue] : undefined} say={`${slot.q.id}:scenario`} />
         </Panel>
       </>
     );
@@ -508,16 +543,16 @@ export function Exam({
             {T.questionOf(run.i + 1, run.slots.length)}
           </Txt>
           <View style={s.qTools}>
-            <Pressable onPress={() => setNoteOpen((o) => !o)} hitSlop={8} accessibilityRole="button">
+            <Press onPress={() => setNoteOpen((o) => !o)} hitSlop={8} aria-label={spokenLabel(T.comment)} aria-expanded={showNote}>
               <Txt bold size={12} color={showNote ? c.cyan : c.muted}>
                 {T.comment}
               </Txt>
-            </Pressable>
-            <Pressable onPress={toggleFlag} hitSlop={8} accessibilityRole="button" accessibilityState={{ selected: Boolean(slot.flag) }}>
+            </Press>
+            <Press role="checkbox" onPress={toggleFlag} hitSlop={8} aria-label={spokenLabel(T.flag)} aria-checked={Boolean(slot.flag)}>
               <Txt bold size={12} color={slot.flag ? c.amber : c.muted}>
                 {slot.flag ? T.flagged : T.flag}
               </Txt>
-            </Pressable>
+            </Press>
           </View>
         </View>
         {showNote && (
@@ -525,43 +560,35 @@ export function Exam({
             value={slot.note ?? ''}
             onChangeText={writeNote}
             placeholder={T.commentPh}
+            aria-label={T.commentPh}
             placeholderTextColor={c.muted}
             multiline
             style={s.note}
           />
         )}
         {/* En la calibración, la palabra que le da la vuelta a la pregunta (NOT, LEAST, FIRST…) sale resaltada. */}
-        <Rich text={`? ${text(slot.q).ask}`} bold size={15} color={c.green} mark={[text(slot.q).twist]} />
-        {isMulti(slot.q) && <Tag label={T.selectN(rightOf(slot.q).length)} color={c.cyan} />}
-        {slot.order.map((orig, pos) => {
-          const on = isMulti(slot.q) ? ((slot.picked ?? 0) & (1 << orig)) !== 0 : slot.picked === orig;
-          // Ya corregida: la buena en verde, lo tuyo en rojo si falló y, debajo de cada una, su porqué.
-          const right = shown && rightOf(slot.q).includes(orig);
-          const miss = shown && on && !right;
-          return (
-            <Pressable
+        <Rich text={`? ${tx.ask}`} bold size={15} color={c.green} mark={[tx.twist]} say={`${slot.q.id}:ask`} />
+        {isMulti(slot.q) && <Tag label={T.selectN(rights.length)} color={c.cyan} />}
+        {shown && <Listen parts={answerParts(slot.q.id, tx, rights, picked, p.lang)} lang={p.lang} label={T.listenWhy} />}
+        {/* Ya corregida: la buena en verde, lo tuyo en rojo si falló y, debajo de cada una, su porqué. */}
+        <View role={isMulti(slot.q) ? 'group' : 'radiogroup'} style={{ gap: 12 }}>
+          {slot.order.map((orig, pos) => (
+            <Option
               key={pos}
-              disabled={shown}
+              T={T}
+              id={slot.q.id}
+              orig={orig}
+              pos={pos}
+              text={tx.options[orig]}
+              why={tx.why[orig]}
+              state={stateOfOption(shown, rights.includes(orig), picked.includes(orig))}
+              kind={isMulti(slot.q) ? 'checkbox' : 'radio'}
+              tint="amber"
+              mark={isMulti(slot.q) ? '■' : '●'}
               onPress={() => choose(orig)}
-              style={({ pressed }) => [
-                s.opt,
-                on && { borderColor: c.amber, backgroundColor: c.amberBg },
-                right && { borderColor: c.green, backgroundColor: c.greenBg },
-                miss && { borderColor: c.red, backgroundColor: c.redBg },
-                shown && !right && !on && { opacity: 0.6 },
-                pressed && { backgroundColor: c.greenBg },
-              ]}
-            >
-              <View style={s.optRow}>
-                <Txt bold color={right ? c.green : miss ? c.red : on ? c.amber : c.muted}>
-                  [{right ? '✓' : miss ? '✗' : on ? (isMulti(slot.q) ? '■' : '●') : 'ABCDE'[pos]}]
-                </Txt>
-                <Rich text={text(slot.q).options[orig]} style={{ flex: 1 }} />
-              </View>
-              {shown && <Rich text={`└ ${text(slot.q).why[orig]}`} size={12} color={right ? c.text : c.muted} style={{ marginLeft: 36 }} />}
-            </Pressable>
-          );
-        })}
+            />
+          ))}
+        </View>
         {/* Seguro o dudo, en todos los simulacros. En la calibración es obligatorio y el botón de abajo
             corrige; en el resto es opcional y, con la respuesta y la marca, CORREGIR al lado te dice al
             momento si vas fallando. Sin marcar, el simulacro va como el examen: sin corrección hasta entregar.
@@ -574,35 +601,35 @@ export function Exam({
             const on = slot.sure === v;
             const tone = v ? c.green : c.amber;
             return (
-              <Pressable
+              <Press
                 key={String(v)}
+                role="checkbox"
+                aria-label={spokenLabel(v ? T.sure : T.unsure)}
+                aria-checked={on}
                 onPress={() => markSure(v)}
                 disabled={shown}
                 hitSlop={6}
-                accessibilityRole="button"
-                accessibilityState={{ selected: on, disabled: shown }}
                 style={[s.sure, { borderColor: on ? tone : c.lineHi }, on && { backgroundColor: v ? c.greenBg : c.amberBg }, shown && !on && { opacity: 0.5 }]}
               >
                 <Txt bold size={12} color={on ? tone : c.muted}>
                   {v ? T.sure : T.unsure}
                 </Txt>
-              </Pressable>
+              </Press>
             );
           })}
           {!calib && !shown && (
             // Atenuado hasta que haya respuesta y marca, para que se vea que existe.
-            <Pressable
+            <Press
               onPress={check}
               disabled={!canCheck(slot.q, slot.picked, slot.sure)}
               hitSlop={6}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: !canCheck(slot.q, slot.picked, slot.sure) }}
+              aria-label={spokenLabel(T.checkAnswer)}
               style={[s.sure, { borderColor: c.amber, backgroundColor: c.amberBg }, !canCheck(slot.q, slot.picked, slot.sure) && { opacity: 0.35 }]}
             >
               <Txt bold size={12} color={c.amber}>
-                {T.checkAnswer}
+                {caps(T.checkAnswer)}
               </Txt>
-            </Pressable>
+            </Press>
           )}
         </View>
         {pending && typeof slot.sure !== 'boolean' && (
@@ -622,7 +649,7 @@ export function Exam({
                 <Rich text={TRAPS[trap].tip[p.lang]} size={12} color={c.muted} />
               </View>
             )}
-            {text(slot.q).clue ? (
+            {tx.clue ? (
               <Txt size={12} color={c.muted}>
                 {T.clueNow}
               </Txt>
@@ -633,7 +660,7 @@ export function Exam({
               </Txt>
             )}
             <Panel title={T.remember} color={c.amber} titleColor={c.amber}>
-              <Rich text={text(slot.q).rule} bold color={c.amber} />
+              <Rich text={tx.rule} bold color={c.amber} say={`${slot.q.id}:rule`} />
             </Panel>
             <AskClaude q={slot.q} lang={p.lang} order={slot.order} picked={slot.picked} />
           </View>
@@ -645,11 +672,45 @@ export function Exam({
       </>
     );
 
+    const half = slim ? { flexGrow: 1, flexShrink: 1 } : { flex: 1 }; // con la letra grande, el ancho según lo que diga
+    const count = (
+      <Txt size={11} color={c.muted} style={{ textAlign: 'center' }}>
+        {T.answeredN(answered, run.slots.length)}
+        {flaggedCount > 0 ? ` · ${T.flaggedN(flaggedCount)}` : ''}
+      </Txt>
+    );
+    const dots = (
+      <View style={s.dots}>
+        {run.slots.map((x, k) => {
+          const hit = isRight(x.q, x.picked);
+          const marks = [
+            k === run.i ? T.dotNow : '',
+            x.shown ? spokenLabel(hit ? T.calibOk : T.calibWrong) : x.picked !== null ? T.dotAnswered : T.dotOpen,
+            x.flag ? T.dotFlagged : '',
+          ];
+          return (
+            <Press key={k} onPress={() => go(k)} hitSlop={3} aria-label={T.dotSaid(k + 1, marks.filter(Boolean))}>
+              <Txt
+                size={12}
+                bold
+                art
+                color={k === run.i ? c.green : x.shown ? (hit ? c.green : c.red) : x.picked !== null ? c.amber : x.flag ? c.cyan : c.muted}
+              >
+                {k === run.i ? '◆' : x.flag ? '⚑' : x.shown ? (hit ? '✓' : '✗') : x.picked !== null ? '■' : '□'}
+              </Txt>
+            </Press>
+          );
+        })}
+      </View>
+    );
+
     return (
       <View style={s.fill}>
+        {/* Fuera de lo que se vuelve a montar con cada pregunta: si no, la nueva no se anunciaría. */}
+        <Announce text={speakable(said, p.lang)} />
         <View style={s.top}>
           {/* Parado mientras lees una corregida: ⏸ y, si cabe, el aviso. */}
-          <Txt bold color={shown ? c.muted : left < 300 ? c.red : c.amber}>
+          <Txt bold color={shown ? c.muted : left < 300 ? c.red : c.amber} style={TIGHT}>
             {shown ? '⏸' : '⏱'} {clock(left)}
           </Txt>
           {shown && wide && (
@@ -657,67 +718,56 @@ export function Exam({
               {T.clockStopped}
             </Txt>
           )}
-          <Txt bold>
+          <Txt bold style={TIGHT}>
             {run.i + 1}/{run.slots.length}
           </Txt>
           <View style={{ flex: 1 }} />
-          <Pressable onPress={pause} hitSlop={10}>
-            <Txt bold color={c.muted}>
+          <Press onPress={pause} hitSlop={10} aria-label={spokenLabel(T.pause)}>
+            <Txt bold color={c.muted} style={TIGHT}>
               {T.pause}
             </Txt>
-          </Pressable>
+          </Press>
         </View>
         {wide ? (
-          <View style={[s.split, { paddingBottom: 130 }]}>
-            <ScrollView style={s.pane} contentContainerStyle={s.page} key={`case${run.i}`}>
+          <View style={s.split}>
+            <Scroll style={s.pane} contentContainerStyle={s.page} key={`case${run.i}`}>
               {scenario}
-            </ScrollView>
-            <ScrollView style={[s.pane, { flex: 1.3 }]} contentContainerStyle={s.page} key={`q${run.i}`}>
+            </Scroll>
+            <Scroll style={[s.pane, { flex: 1.3 }]} contentContainerStyle={s.page} key={`q${run.i}`}>
               {question}
-            </ScrollView>
+            </Scroll>
           </View>
         ) : (
-          <ScrollView contentContainerStyle={[s.page, { paddingBottom: 170 }]} key={run.i}>
+          <Scroll contentContainerStyle={s.page} key={run.i}>
             {scenario}
             {question}
-          </ScrollView>
+            {slim && !shown && count}
+            {slim && dots}
+          </Scroll>
         )}
         <View style={[s.bottom, shown && { borderTopColor: ok ? c.green : c.red }]}>
-          <View style={s.dots}>
-            {run.slots.map((x, k) => (
-              <Pressable key={k} onPress={() => go(k)} hitSlop={3}>
-                <Txt
-                  size={12}
-                  bold
-                  color={k === run.i ? c.green : x.shown ? (isRight(x.q, x.picked) ? c.green : c.red) : x.picked !== null ? c.amber : x.flag ? c.cyan : c.lineHi}
-                >
-                  {k === run.i ? '◆' : x.flag ? '⚑' : x.picked !== null ? '■' : '□'}
-                </Txt>
-              </Pressable>
-            ))}
+          {/* Del revés (los botones primero; column-reverse los pone abajo): con el teclado no hay que pasar por
+              los 60 puntos para llegar a "siguiente". */}
+          <View style={[{ flexDirection: 'row', gap: 10 }, wide && { alignSelf: 'flex-end', width: 420 }]}>
+            <Btn tight label={T.prev} onPress={() => go(Math.max(0, run.i - 1))} disabled={run.i === 0} style={half} />
+            {pending ? (
+              <Btn tight kind="amber" label={T.checkAnswer} onPress={check} disabled={!canCheck(slot.q, slot.picked, slot.sure)} style={half} />
+            ) : last ? (
+              <Btn tight kind="amber" label={T.submit} onPress={submit} style={half} />
+            ) : (
+              <Btn tight kind="primary" label={T.next} onPress={() => go(run.i + 1)} style={half} />
+            )}
           </View>
           {shown ? (
             // Ya corregida, en vez de la cuenta de contestadas: si acertaste y si estabas seguro.
             <Txt bold size={13} color={ok ? c.green : c.red} style={{ textAlign: 'center' }}>
-              {ok ? T.calibOk : T.calibWrong}
+              {verdict}
               {slot.sure === true ? ` · ${T.wasSure}` : slot.sure === false ? ` · ${T.wasUnsure}` : ''}
             </Txt>
           ) : (
-            <Txt size={11} color={c.muted} style={{ textAlign: 'center' }}>
-              {T.answeredN(answered, run.slots.length)}
-              {flaggedCount > 0 ? ` · ${T.flaggedN(flaggedCount)}` : ''}
-            </Txt>
+            !slim && count
           )}
-          <View style={[{ flexDirection: 'row', gap: 10 }, wide && { alignSelf: 'flex-end', width: 420 }]}>
-            <Btn label={T.prev} onPress={() => go(Math.max(0, run.i - 1))} disabled={run.i === 0} style={{ flex: 1 }} />
-            {pending ? (
-              <Btn kind="amber" label={T.checkAnswer} onPress={check} disabled={!canCheck(slot.q, slot.picked, slot.sure)} style={{ flex: 1 }} />
-            ) : last ? (
-              <Btn kind="amber" label={T.submit} onPress={submit} style={{ flex: 1 }} />
-            ) : (
-              <Btn kind="primary" label={T.next} onPress={() => go(run.i + 1)} style={{ flex: 1 }} />
-            )}
-          </View>
+          {!slim && dots}
         </View>
       </View>
     );
@@ -741,10 +791,13 @@ export function Exam({
   const sureRep = marks.length ? calibReport(numbered) : null;
   const twinOf = (x: (typeof numbered)[number]) => (x.q.pair ? numbered.find((y) => y.q.id === x.q.pair)?.n : undefined);
   const calibOf = (x: (typeof numbered)[number]) => (calib || typeof x.sure === 'boolean' ? { sure: x.sure, twin: twinOf(x) } : undefined);
+  const prev = previousAttempt(p, result);
   // Repetir la calibración es entrenar: cada informe te compara con tu intento anterior.
-  const prev = cal ? previousAttempt(p, result) : null;
-  const prevReplay = prev ? replayExam(prev, BY_ID, FIXED_BY_LABEL) : null;
+  const prevReplay = cal && prev ? replayExam(prev, BY_ID, FIXED_BY_LABEL) : null;
   const prevCal = prevReplay?.known ? calibReport(prevReplay.slots.map((x, k) => ({ ...x, n: k + 1 }))) : null;
+  // Por debajo del objetivo se dice cuánto has subido (en la calibración ya está en su panel) y dónde se gana más.
+  const up = prev && !cal ? score - pct(scoreOf(prev)) : 0;
+  const gain = passed ? null : mostToGain(result);
   if (cal || sureRep) wrong.sort((a, b) => Number(b.sure === true) - Number(a.sure === true) || a.n - b.n);
   const qList = (ns: number[]) => ns.map(T.qN).join(' · ');
   // Las acertadas que no salen ya entre las marcadas.
@@ -769,11 +822,11 @@ export function Exam({
       })),
     );
   return (
-    <ScrollView key="report" contentContainerStyle={s.page}>
+    <Scroll key="report" contentContainerStyle={s.page}>
       <Typer text={`$ cca-quest exam --report "${result.label}"${gained === null ? ` --day ${result.day}` : ''}`} bold color={c.green} />
       <BounceIn>
         <Panel title={T.score} color={passed ? c.green : c.amber} titleColor={passed ? c.green : c.amber}>
-          <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', gap: 10 }}>
             <Txt bold size={34} color={passed ? c.green : c.amber}>
               {score}%
             </Txt>
@@ -792,6 +845,7 @@ export function Exam({
           <Txt size={12} color={passed ? c.green : c.amber} style={{ marginTop: 4 }}>
             {passed ? T.onTrack : T.below(EXAM.target * 100)}
           </Txt>
+          {gain && <Txt size={12}>{T.toGain(up, gain.n, gain.short.toLowerCase())}</Txt>}
         </Panel>
       </BounceIn>
       {cal && (
@@ -911,7 +965,7 @@ export function Exam({
           if (!t) return null;
           return (
             <View key={d.id} style={s.histRow}>
-              <Txt bold color={domainColor[d.id]} style={{ width: 40 }}>
+              <Txt bold color={domainColor[d.id]} style={{ width: px(40) }}>
                 d{d.n}
               </Txt>
               <Bar value={r / t} width={10} color={domainColor[d.id]} />
@@ -983,9 +1037,9 @@ export function Exam({
         ))}
       <View style={{ gap: 10, marginTop: 6 }}>
         <Btn kind="amber" label={T.examList} onPress={() => setPhase({ kind: 'menu' })} />
-        <Btn label="$ cd ~" onPress={onExit} />
+        <Btn label="$ cd ~" a11y={T.home} onPress={onExit} />
       </View>
-    </ScrollView>
+    </Scroll>
   );
 }
 
@@ -1005,8 +1059,9 @@ function ExamRow({
   onPress: () => void;
 }) {
   const ok = best !== null && best >= EXAM.target;
+  const record = best === null ? '' : bestLabel(Math.round(best * 100));
   return (
-    <Pressable onPress={onPress} disabled={disabled} style={({ pressed }) => [s.row, disabled && { opacity: 0.4 }, pressed && { backgroundColor: c.greenBg }]}>
+    <Press onPress={onPress} disabled={disabled} aria-label={[title, sub, record].filter(Boolean).join(', ')} style={({ pressed }) => [s.row, disabled && { opacity: 0.4 }, pressed && { backgroundColor: c.greenBg }]}>
       <View style={{ flex: 1 }}>
         <Txt bold color={c.green}>
           ▶ {title}
@@ -1016,9 +1071,9 @@ function ExamRow({
         </Txt>
       </View>
       <Txt bold color={best === null ? c.muted : ok ? c.green : c.amber}>
-        {best === null ? '—' : bestLabel(Math.round(best * 100))}
+        {record || '—'}
       </Txt>
-    </Pressable>
+    </Press>
   );
 }
 
@@ -1026,17 +1081,15 @@ const s = themed(() =>
   StyleSheet.create({
     fill: { flex: 1, backgroundColor: c.bg },
     page: { padding: 16, gap: 12 },
-    top: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: c.line },
+    top: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: reading.scale > 1 ? 8 : 12, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: c.line },
     split: { flex: 1, flexDirection: 'row' },
     pane: { flex: 1, borderRightWidth: 1, borderRightColor: c.line },
     qHead: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 4 },
-    qTools: { flexDirection: 'row', gap: 12, marginLeft: 'auto' },
-    note: { borderWidth: 1, borderColor: c.cyan, borderRadius: 3, padding: 10, minHeight: 64, color: c.text, backgroundColor: c.panel, fontFamily: font.regular, fontSize: 13 },
-    opt: { borderWidth: 1, borderColor: c.lineHi, borderRadius: 3, padding: 12, backgroundColor: c.panel },
-    optRow: { flexDirection: 'row', gap: 10 },
-    bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: c.panel, borderTopWidth: 1, borderTopColor: c.lineHi, padding: 12, gap: 8 },
+    qTools: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginLeft: 'auto' },
+    note: { borderWidth: 1, borderColor: c.cyan, borderRadius: 3, padding: 10, minHeight: 64, color: c.text, backgroundColor: c.panel, ...typeset(13) },
+    bottom: { flexDirection: 'column-reverse', backgroundColor: c.panel, borderTopWidth: 1, borderTopColor: c.lineHi, padding: 12, gap: 8 },
     dots: { flexDirection: 'row', flexWrap: 'wrap', gap: 5, justifyContent: 'center' },
-    histRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 3 },
+    histRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8, marginTop: 3 },
     histPress: { paddingVertical: 4, borderRadius: 3 },
     row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8, borderBottomWidth: 1, borderBottomColor: c.line },
     sureRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, marginTop: 4 },

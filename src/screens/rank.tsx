@@ -10,7 +10,7 @@ import { LIVE, cleanName, rankingList, readRanking, type RankRow } from '../live
 import { BOARD_KEY, QUIZ_KEY, boardList, daysAgo, publish, readBoard, summary, type Board, type BoardRow } from '../rank.ts';
 import { kvGet, kvPut, newPlayerId } from '../sync.ts';
 import { Btn, Cmd, Panel, Txt } from '../term.tsx';
-import { c, font, themed } from '../theme.ts';
+import { c, face, px, themed } from '../theme.ts';
 
 const REFRESH_MS = 15_000;
 const MEDALS = ['🥇', '🥈', '🥉'];
@@ -119,6 +119,7 @@ export function RankPanels({ p, onProfile }: { p: Progress; onProfile: (profile:
                 value={name}
                 onChangeText={setName}
                 placeholder={T.liveNamePh}
+                aria-label={T.liveNamePh}
                 placeholderTextColor={c.muted}
                 autoCorrect={false}
                 maxLength={LIVE.maxName + 4}
@@ -151,7 +152,7 @@ export function RankPanels({ p, onProfile }: { p: Progress; onProfile: (profile:
             return (
               <View key={r.id} style={s.player}>
                 <View style={s.row}>
-                  <Txt bold color={i === 0 ? c.amber : c.muted} style={{ width: 40 }}>
+                  <Txt bold color={i === 0 ? c.amber : c.muted} style={{ width: px(40) }}>
                     {MEDALS[i] ?? `#${i + 1}`}
                   </Txt>
                   <Txt bold color={mine ? c.cyan : c.text} style={{ flex: 1 }}>
@@ -161,7 +162,7 @@ export function RankPanels({ p, onProfile }: { p: Progress; onProfile: (profile:
                     {r.xp} xp
                   </Txt>
                 </View>
-                <Txt size={12} color={c.muted} style={{ marginLeft: 46 }}>
+                <Txt size={12} color={c.muted} style={{ marginLeft: px(40) + 6 }}>
                   lvl {lvl.n} <Txt size={12} color={c.green}>{handle(lvl.title)}</Txt>
                   {` · ${T.rankStreak(r.streak)} · ${T.rankReady(r.ready)} · ${T.rankSeen(r.seen)}`}
                   {ago === null ? '' : ` · ${ago === 0 ? T.rankToday : T.rankAgo(ago)}`}
@@ -181,7 +182,7 @@ export function RankPanels({ p, onProfile }: { p: Progress; onProfile: (profile:
           <>
             {quiz.slice(0, 10).map((r, i) => (
               <View key={r.id} style={[s.row, { paddingVertical: 3 }]}>
-                <Txt bold color={i === 0 ? c.amber : c.muted} style={{ width: 40 }}>
+                <Txt bold color={i === 0 ? c.amber : c.muted} style={{ width: px(40) }}>
                   {MEDALS[i] ?? `#${i + 1}`}
                 </Txt>
                 <Txt bold={r.id === me?.id} color={r.id === me?.id ? c.cyan : c.text} style={{ flex: 1 }}>
@@ -210,17 +211,17 @@ export function RankPanels({ p, onProfile }: { p: Progress; onProfile: (profile:
 const s = themed(() =>
   StyleSheet.create({
     block: { gap: 12, marginTop: 6 },
-    row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
     player: { paddingVertical: 5, borderBottomWidth: 1, borderBottomColor: c.line },
     input: {
       flex: 1,
-      minWidth: 0, // en la web el campo trae un ancho propio y empujaba el botón fuera de la pantalla
+      minWidth: px(150), // en la web el campo trae un ancho propio y empujaba el botón fuera de la pantalla; con la letra grande, baja a otra línea
       borderWidth: 1,
       borderColor: c.lineHi,
       borderRadius: 3,
       color: c.text,
-      fontFamily: font.regular,
-      fontSize: 14,
+      ...face(),
+      fontSize: px(14),
       paddingHorizontal: 10,
       paddingVertical: 8,
     },

@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 
 import {
   DOMAINS,
+  EXAM,
   GOAL,
   SETTINGS,
   dayKey,
+  daysAway,
   dueCount,
   goalDone,
   handle,
@@ -35,12 +37,16 @@ import { LESSONS } from '../lessons.ts';
 import { BANK, LEVEL_BANK } from '../bank.ts';
 import { QUESTIONS } from '../questions.ts';
 import { AskClaude, MissCard, inLang } from './misses.tsx';
+import { Option, stateOfOption } from './option.tsx';
 import { RankPanels } from './rank.tsx';
 import { TERMS } from '../glossary.ts';
 import { STR } from '../i18n.ts';
+import { Listen, answerParts, questionParts } from '../listen.tsx';
+import { useReading } from '../prefs.ts';
+import { speakable, splitFrom } from '../reading.ts';
 import { useGuard } from '../shield.tsx';
-import { Banner, Bar, BounceIn, Btn, Cmd, Heatmap, Panel, Pop, Pulse, Rich, Tag, Txt, Typer } from '../term.tsx';
-import { c, domainColor, themed } from '../theme.ts';
+import { Announce, Banner, Bar, BounceIn, Box, Btn, Cmd, Heatmap, Panel, Pop, Press, Pulse, Quit, Rich, Scroll, Tag, Top, Txt, Typer, caps } from '../term.tsx';
+import { c, domainColor, px, themed } from '../theme.ts';
 
 export type Item = { q: Question; order: number[] }; // order[pos] = índice original de la opción
 export type Round = {
@@ -57,6 +63,7 @@ export type Round = {
   lessonTs?: string; // si la ronda es para practicar una lección
   label: string; // “daily” o la tarea que se practica
   picks: number[]; // lo elegido en cada pregunta, en orden (índice original, o máscara en las de respuesta múltiple)
+  recovered: string[]; // las que fallaste la última vez y en esta ronda has acertado, por su id
 };
 
 export function newRound(qs: Question[], label: string): Round {
@@ -73,6 +80,7 @@ export function newRound(qs: Question[], label: string): Round {
     goalMet: false,
     label,
     picks: [],
+    recovered: [],
   };
 }
 
@@ -113,24 +121,30 @@ export function Status({
   const due = dueCount(pool, p, t);
   const unseen = BANK.filter((q) => !p.cards[q.id]).length;
   const atRisk = streak > 0 && !doneToday;
+  // Al volver tras algún día sin venir, la racha está a cero: que se vea lo que no se ha perdido.
+  const seen = BANK.length - unseen;
+  const cameBack = seen > 0 && (daysAway(p, t) ?? 0) >= 2;
   const tasks = todo(p, t, LESSONS, FLASHCARDS, misses(pool, p).length);
   const lastExam = p.exams[0];
   const T = STR[p.lang];
+  const { extra } = useReading();
+  const weeks = heatmap(p, t, 16);
+  const active = weeks.flat().filter((n): n is number => Boolean(n));
 
   return (
-    <ScrollView contentContainerStyle={s.page}>
+    <Scroll contentContainerStyle={s.page}>
       <View style={{ alignItems: 'center', marginTop: 4 }}>
         <Banner text="CCA QUEST" />
-        <Txt size={11} color={c.muted}>
+        <Txt size={11} color={c.muted} style={{ textAlign: 'center' }}>
           {T.tagline}
         </Txt>
       </View>
       {update !== null && (
-        <Pressable onPress={onUpdate} style={({ pressed }) => [s.update, pressed && { backgroundColor: c.amberBg }]}>
+        <Press onPress={onUpdate} style={({ pressed }) => [s.update, pressed && { backgroundColor: c.amberBg }]}>
           <Txt bold size={13} color={c.amber}>
             {T.updateBanner(update)}
           </Txt>
-        </Pressable>
+        </Press>
       )}
       <Typer text="$ cca-quest status" bold color={c.green} />
 
@@ -157,6 +171,11 @@ export function Status({
         {atRisk && (
           <Txt color={c.amber} size={12} style={{ marginTop: 6 }}>
             {T.atRisk}
+          </Txt>
+        )}
+        {cameBack && (
+          <Txt color={c.green} size={12} style={{ marginTop: 6 }}>
+            {T.welcomeBack(seen)}
           </Txt>
         )}
       </Panel>
@@ -188,18 +207,24 @@ export function Status({
           const go =
             task.kind === 'round' ? onPlay : task.kind === 'lesson' ? () => onLesson(task.ts) : task.kind === 'cards' ? onCards : onMisses;
           return (
-            <Pressable key={task.kind} onPress={go} disabled={done} style={({ pressed }) => [s.todo, pressed && { backgroundColor: c.greenBg }]}>
+            <Press
+              key={task.kind}
+              onPress={go}
+              disabled={done}
+              aria-label={`${speakable(text, p.lang)}${done ? `, ${T.taskDone}` : ''}`}
+              style={({ pressed }) => [s.todo, pressed && { backgroundColor: c.greenBg }]}
+            >
               <Txt bold color={done ? c.green : c.amber}>
                 [{done ? 'x' : ' '}]
               </Txt>
               <Rich text={text} style={{ flex: 1 }} color={done ? c.muted : c.text} />
               {!done && <Txt color={c.muted}>›</Txt>}
-            </Pressable>
+            </Press>
           );
         })}
       </Panel>
 
-      <Pressable onPress={onExam} style={({ pressed }) => [s.exam, pressed && { backgroundColor: c.amberBg }]}>
+      <Press onPress={onExam} style={({ pressed }) => [s.exam, pressed && { backgroundColor: c.amberBg }]}>
         <View style={{ flex: 1 }}>
           <Txt bold color={c.amber}>
             $ cca-quest exam --mock
@@ -207,15 +232,15 @@ export function Status({
           <Txt size={12} color={c.muted}>
             {p.examDraft
               ? T.examDraftSub(T.examLabel(p.examDraft.label), p.examDraft.picked.filter((x) => x !== null).length, p.examDraft.ids.length)
-              : T.examSub(lastExam ? Math.round(100 * scoreOf(lastExam)) : null)}
+              : T.examSub(lastExam ? Math.round(100 * scoreOf(lastExam)) : null, (60 * EXAM.secsPerQuestion * extra) / 3600)}
           </Txt>
         </View>
         <Txt bold color={c.amber}>
           ›
         </Txt>
-      </Pressable>
+      </Press>
 
-      <Pressable onPress={onLive} style={({ pressed }) => [s.exam, { borderColor: c.cyan, marginTop: 0 }, pressed && { backgroundColor: c.greenBg }]}>
+      <Press onPress={onLive} style={({ pressed }) => [s.exam, { borderColor: c.cyan, marginTop: 0 }, pressed && { backgroundColor: c.greenBg }]}>
         <View style={{ flex: 1 }}>
           <Txt bold color={c.cyan}>
             $ cca-quest live
@@ -227,10 +252,10 @@ export function Status({
         <Txt bold color={c.cyan}>
           ›
         </Txt>
-      </Pressable>
+      </Press>
 
       <Panel title={T.activity}>
-        <Heatmap weeks={heatmap(p, t, 16)} labels={T.days} less={T.less} more={T.more} />
+        <Heatmap weeks={weeks} labels={T.days} less={T.less} more={T.more} summary={T.heatSaid(active.reduce((a, b) => a + b, 0), active.length)} />
       </Panel>
 
       <Panel title={T.mastery}>
@@ -238,7 +263,7 @@ export function Status({
           const m = mastery(QUESTIONS, p, d.id);
           return (
             <View key={d.id} style={s.domRow}>
-              <Txt color={domainColor[d.id]} bold style={{ width: 100 }}>
+              <Txt color={domainColor[d.id]} bold style={{ width: px(100) }}>
                 d{d.n} {LABEL[d.id]}
               </Txt>
               <Bar value={m} width={10} color={domainColor[d.id]} />
@@ -247,7 +272,7 @@ export function Status({
           );
         })}
         <View style={[s.domRow, { marginTop: 8 }]}>
-          <Txt bold style={{ width: 100 }}>
+          <Txt bold style={{ width: px(100) }}>
             {T.ready}
           </Txt>
           <Bar value={readiness(QUESTIONS, p)} width={10} />
@@ -263,14 +288,14 @@ export function Status({
       <Txt size={11} color={c.muted} style={{ textAlign: 'center', marginTop: 4 }}>
         {T.footer(BANK.length, LESSONS.length, FLASHCARDS.length, TERMS.length)}
       </Txt>
-    </ScrollView>
+    </Scroll>
   );
 }
 
 function Row({ k, children }: { k: string; children: React.ReactNode }) {
   return (
     <View style={s.row}>
-      <Txt color={c.muted} style={{ width: 64 }}>
+      <Txt color={c.muted} style={{ minWidth: px(76) }}>
         {k}
       </Txt>
       {children}
@@ -313,15 +338,21 @@ export function RoundView({
   const hasLesson = q.ts && LESSONS.some((l) => l.ts === q.ts);
   const T = STR[lang];
   const tx = inLang(q, lang);
+  const verdict = ok ? caps(T.praise[Math.min(round.combo, T.praise.length) - 1]) : T.wrong;
+  const note = !answered ? '' : !ok ? T.wrongNote : round.recovered.includes(q.id) ? T.recoveredNote : '';
+  const noteLine = note ? <Txt size={13}>{note}</Txt> : null;
+  // Como en el simulacro: con la letra grande, en un móvil la barra de abajo se comería el sitio de leer el
+  // porqué. Se queda con el acierto o el fallo, y la nota va detrás de lo que hay que leer.
+  const settings = useReading();
+  const { width } = useWindowDimensions();
+  const slim = width < splitFrom(settings) && settings.scale >= 1.3;
+  // A quien no ve los colores hay que decirle también cuál era.
+  const said = !answered ? '' : [verdict, ...(ok ? [] : rights.map((i) => `${T.rightSaid}: ${tx.options[i].replace(/\.$/, '')}.`)), speakable(note, lang)].join(' ');
 
   return (
     <View style={s.fill}>
       <View style={s.top}>
-        <Pressable onPress={onQuit} hitSlop={12}>
-          <Txt bold color={c.muted}>
-            [x]
-          </Txt>
-        </Pressable>
+        <Quit label={T.leave} onPress={onQuit} />
         <Txt bold>
           q {round.i + 1}/{round.items.length}
         </Txt>
@@ -337,56 +368,42 @@ export function RoundView({
         </Txt>
       </View>
 
-      <ScrollView contentContainerStyle={[s.page, { paddingBottom: 150 }]} key={round.i}>
-        <Txt size={12} color={c.muted}>
-          $ cat scenario{q.ts ? ` --task ${q.ts}` : ''}
-        </Txt>
+      <Scroll contentContainerStyle={s.page} key={round.i}>
+        <Top style={s.cat}>
+          <Txt size={12} color={c.muted}>
+            $ cat scenario{q.ts ? ` --task ${q.ts}` : ''}
+          </Txt>
+          {!answered && <Listen parts={questionParts(q.id, tx, order, lang, rights.length)} lang={lang} />}
+        </Top>
         <Panel title={q.setting ? SETTINGS[q.setting].name.toLowerCase() : 'scenario'} color={domainColor[q.domain]} titleColor={domainColor[q.domain]}>
           <View style={s.tags}>
             <Tag label={`d${dom.n} ${dom.short.toLowerCase()}`} color={domainColor[q.domain]} />
             {q.ts && <Tag label={`task ${q.ts}`} />}
             {round.label !== 'daily' && <Tag label={round.label} color={c.amber} />}
           </View>
-          <Rich text={tx.scenario} size={15} />
+          <Rich text={tx.scenario} size={15} say={`${q.id}:scenario`} />
         </Panel>
-        <Txt bold size={15} color={c.green}>
-          ? {tx.ask}
-        </Txt>
+        <Rich text={`? ${tx.ask}`} bold size={15} color={c.green} say={`${q.id}:ask`} />
         {multi && <Tag label={T.selectN(rights.length)} color={c.cyan} />}
+        <Announce text={speakable(said, lang)} />
+        {answered && <Listen parts={answerParts(q.id, tx, rights, chosen, lang)} lang={lang} label={T.listenWhy} />}
 
         <View style={{ gap: 8 }}>
-          {order.map((orig, pos) => {
-            const right = rights.includes(orig);
-            const mine = chosen.includes(orig);
-            const mark = !answered ? (mine ? '■' : 'ABCDE'[pos]) : right ? '✓' : mine ? '✗' : 'ABCDE'[pos];
-            const tone = !answered ? (mine ? c.cyan : c.lineHi) : right ? c.green : mine ? c.red : c.line;
-            return (
-              <Pressable
-                key={pos}
-                disabled={answered}
-                onPress={() => tap(orig)}
-                style={({ pressed }) => [
-                  s.opt,
-                  { borderColor: tone },
-                  !answered && mine && { backgroundColor: c.greenBg },
-                  answered && right && { backgroundColor: c.greenBg },
-                  answered && mine && !right && { backgroundColor: c.redBg },
-                  answered && !right && !mine && { opacity: 0.6 },
-                  pressed && { backgroundColor: c.greenBg },
-                ]}
-              >
-                <View style={s.optRow}>
-                  <Txt bold color={answered && right ? c.green : answered && mine ? c.red : mine ? c.cyan : c.muted}>
-                    [{mark}]
-                  </Txt>
-                  <Rich text={tx.options[orig]} style={{ flex: 1 }} />
-                </View>
-                {answered && (
-                  <Rich text={`└ ${tx.why[orig]}`} size={12} color={right ? c.text : c.muted} style={{ marginLeft: 36 }} />
-                )}
-              </Pressable>
-            );
-          })}
+          {order.map((orig, pos) => (
+            <Option
+              key={pos}
+              T={T}
+              id={q.id}
+              orig={orig}
+              pos={pos}
+              text={tx.options[orig]}
+              why={tx.why[orig]}
+              state={stateOfOption(answered, rights.includes(orig), chosen.includes(orig))}
+              kind={multi ? 'checkbox' : 'button'}
+              mark="■"
+              onPress={() => tap(orig)}
+            />
+          ))}
         </View>
         {multi && !answered && (
           <Btn kind="primary" label={T.checkPicks(marked.length, rights.length)} disabled={marked.length !== rights.length} onPress={() => onAnswer(maskOf(marked))} />
@@ -394,21 +411,25 @@ export function RoundView({
 
         {answered && (
           <Panel title={T.remember} color={c.amber} titleColor={c.amber}>
-            <Rich text={tx.rule} bold color={c.amber} />
+            <Rich text={tx.rule} bold color={c.amber} say={`${q.id}:rule`} />
           </Panel>
         )}
+        {slim && noteLine}
         {/* Antes de contestar, para entender la pregunta (sin la respuesta); después, para entender la corrección. */}
         <AskClaude q={q} lang={lang} order={order} picked={answered ? round.picked : undefined} reveal={answered} />
         {answered && hasLesson && <Btn small label={T.readLesson(q.ts!)} onPress={() => onLesson(q.ts!)} />}
-      </ScrollView>
+      </Scroll>
 
       {answered && (
         <View style={[s.bottom, { borderTopColor: ok ? c.green : c.red }]}>
-          <Txt bold size={16} color={ok ? c.green : c.red}>
-            {'> '}
-            {ok ? T.praise[Math.min(round.combo, T.praise.length) - 1] : T.wrong}
-            {ok && round.combo >= 2 ? `  combo x${round.combo}` : ''}
-          </Txt>
+          <View style={{ gap: 2 }}>
+            <Txt bold size={16} color={ok ? c.green : c.red}>
+              {'> '}
+              {verdict}
+              {ok && round.combo >= 2 ? `  combo x${round.combo}` : ''}
+            </Txt>
+            {!slim && noteLine}
+          </View>
           <Btn kind={ok ? 'good' : 'amber'} label={last ? T.results : T.continue} onPress={onNext} />
         </View>
       )}
@@ -433,16 +454,12 @@ export function Done({ round, p, onAgain, onHome, onLesson, onLessons, nextLesso
   const perfect = round.right === total;
   const streak = liveStreak(p, dayKey(new Date()));
   const T = STR[p.lang];
-  const banner = perfect ? T.perfect : T.complete;
-  const line = '═'.repeat(banner.length + 2);
 
   return (
-    <ScrollView contentContainerStyle={[s.page, { flexGrow: 1, justifyContent: 'center' }]}>
+    <Scroll contentContainerStyle={[s.page, { flexGrow: 1, justifyContent: 'center' }]}>
       <Typer text="$ cca-quest round --summary" bold color={c.green} />
       <BounceIn>
-        <Txt bold size={18} color={perfect ? c.amber : c.green} style={{ textAlign: 'center', marginVertical: 10 }}>
-          {`╔${line}╗\n║ ${banner} ║\n╚${line}╝`}
-        </Txt>
+        <Box text={perfect ? T.perfect : T.complete} color={perfect ? c.amber : c.green} />
       </BounceIn>
       <Panel title={T.result}>
         <Row k={T.correct}>
@@ -465,6 +482,11 @@ export function Done({ round, p, onAgain, onHome, onLesson, onLessons, nextLesso
             {pad2(streak)}d{round.goalMet ? T.goalDone : ''}
           </Txt>
         </Row>
+        {round.recovered.length > 0 && (
+          <Txt size={12} color={c.green} style={{ marginTop: 6 }}>
+            {T.recovered(round.recovered.length)}
+          </Txt>
+        )}
       </Panel>
       {round.levelUp && (
         <BounceIn delay={400}>
@@ -497,9 +519,9 @@ export function Done({ round, p, onAgain, onHome, onLesson, onLessons, nextLesso
         {nextLesson && onNextLesson && <Btn kind="primary" label={T.nextLesson(nextLesson)} onPress={onNextLesson} />}
         <Btn kind={nextLesson ? 'ghost' : 'primary'} label={round.lessonTs ? T.practiceAgain(round.lessonTs) : T.anotherRound} onPress={onAgain} />
         {onLesson && <Btn label={T.reviewLesson} onPress={onLesson} />}
-        {onLessons ? <Btn label={T.allLessons} onPress={onLessons} /> : <Btn label="$ cd ~" onPress={onHome} />}
+        {onLessons ? <Btn label={T.allLessons} onPress={onLessons} /> : <Btn label="$ cd ~" a11y={T.home} onPress={onHome} />}
       </View>
-    </ScrollView>
+    </Scroll>
   );
 }
 
@@ -507,15 +529,14 @@ const s = themed(() =>
   StyleSheet.create({
     fill: { flex: 1, backgroundColor: c.bg },
     page: { padding: 16, gap: 12 },
-    row: { flexDirection: 'row', alignItems: 'center', marginTop: 4 },
-    domRow: { flexDirection: 'row', alignItems: 'center', marginTop: 3 },
+    row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginTop: 4 },
+    domRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', marginTop: 3 },
     update: { borderWidth: 1, borderColor: c.amber, borderRadius: 4, padding: 12 },
     todo: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 },
     exam: { flexDirection: 'row', alignItems: 'center', gap: 10, borderWidth: 1, borderColor: c.amber, borderRadius: 4, padding: 14, marginTop: 4 },
-    top: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: c.line },
+    top: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingHorizontal: 16, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: c.line },
+    cat: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
     tags: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 8 },
-    opt: { borderWidth: 1, borderRadius: 3, padding: 12, gap: 6, backgroundColor: c.panel },
-    optRow: { flexDirection: 'row', gap: 10 },
-    bottom: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: c.panel, borderTopWidth: 2, padding: 16, gap: 10 },
+    bottom: { backgroundColor: c.panel, borderTopWidth: 2, padding: 16, gap: 10 },
   }),
 );

@@ -10,11 +10,12 @@ import * as Clipboard from 'expo-clipboard';
 import { createContext, useContext, useState } from 'react';
 import { Linking, Platform, Share, StyleSheet, TextInput, View } from 'react-native';
 
-import { CLAUDE_NEW, chatUrl, claudeUrl, fitsUrl } from './ask.ts';
+import { CLAUDE_NEW, chatUrl, claudeUrl, easyToRead, fitsUrl } from './ask.ts';
 import type { Lang } from './game.ts';
 import { STR } from './i18n.ts';
+import { readingNow } from './prefs.ts';
 import { Btn, Txt } from './term.tsx';
-import { c, font, themed } from './theme.ts';
+import { c, face, px, themed } from './theme.ts';
 
 export type ClaudeChat = { chat: string | null; setChat: (url: string | null) => void };
 
@@ -31,6 +32,9 @@ export type Sent =
   | { kind: 'shared' }
   | { kind: 'copied'; chars: number; target: string; chat: boolean }
   | { kind: 'failed'; text: string; target: string; chat: boolean };
+
+/** El prompt como hay que mandarlo: con "una frase por línea" puesto, pidiendo que la respuesta venga igual de fácil de leer. */
+export const asRead = (prompt: string, lang: Lang) => (readingNow().sentences ? easyToRead(prompt, lang) : prompt);
 
 /**
  * Copia en la web sin esperar a nada: un cuadro de texto oculto y execCommand('copy') dentro del
@@ -173,7 +177,7 @@ export function ChatLinker({ lang, compact }: { lang: Lang; compact?: boolean })
       <Txt size={compact ? 11 : 12} color={c.muted}>
         {compact ? T.chatLinkHint : T.chatOff}
       </Txt>
-      <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
         <TextInput
           value={text}
           onChangeText={(v) => {
@@ -182,6 +186,7 @@ export function ChatLinker({ lang, compact }: { lang: Lang; compact?: boolean })
           }}
           onSubmitEditing={save}
           placeholder={T.chatPh}
+          aria-label={T.chatTitle}
           placeholderTextColor={c.muted}
           autoCapitalize="none"
           autoCorrect={false}
@@ -205,6 +210,7 @@ const s = themed(() =>
     manual: { flex: 0, flexGrow: 0, flexShrink: 0, flexBasis: 'auto', height: 160, minHeight: 160, textAlignVertical: 'top' },
     input: {
       flex: 1,
+      minWidth: px(150), // en la web el campo trae un ancho propio; con la letra grande, el botón baja a otra línea
       borderWidth: 1,
       borderColor: c.lineHi,
       borderRadius: 3,
@@ -212,8 +218,8 @@ const s = themed(() =>
       paddingVertical: 8,
       color: c.text,
       backgroundColor: c.panel,
-      fontFamily: font.regular,
-      fontSize: 13,
+      ...face(),
+      fontSize: px(13),
     },
   }),
 );

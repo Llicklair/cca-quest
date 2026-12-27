@@ -1,17 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 
 import { selectionPrompt } from '../ask.ts';
-import { SentBox, sendToClaude, useClaudeChat, type Sent } from '../chat.tsx';
+import { SentBox, asRead, sendToClaude, useClaudeChat, type Sent } from '../chat.tsx';
 import { EXTRAS } from '../extras.ts';
 import { DOMAINS, mastery, type Lesson, type Progress, type Term } from '../game.ts';
 import { TERMS } from '../glossary.ts';
 import { STR } from '../i18n.ts';
 import { LESSONS } from '../lessons.ts';
+import { Listen } from '../listen.tsx';
 import { QUESTIONS } from '../questions.ts';
-import { Bar, Btn, Cmd, Panel, Rich, TermContext, Txt, Typer } from '../term.tsx';
-import { c, domainColor, font, themed } from '../theme.ts';
-import { SeeIt, TryIt } from './extras.tsx';
+import { soften, speakable, spokenLabel } from '../reading.ts';
+import { Bar, Btn, Cmd, Panel, Press, Rich, Scroll, Sheet, TermContext, Top, Txt, Typer, caps } from '../term.tsx';
+import { c, domainColor, face, px, themed } from '../theme.ts';
+import type { Part } from '../voice.ts';
+import { SeeIt, TryIt, drillParts, seeParts } from './extras.tsx';
 import { AskConcept } from './misses.tsx';
 
 // --- Índice de lecciones ---
@@ -26,7 +29,7 @@ export function LessonList({
   const read = Object.keys(p.lessons).length;
   const T = STR[p.lang];
   return (
-    <ScrollView contentContainerStyle={s.page}>
+    <Scroll contentContainerStyle={s.page}>
       <View style={s.head}>
         <Typer text="$ ls ~/lessons" bold color={c.green} />
       </View>
@@ -43,29 +46,38 @@ export function LessonList({
         if (lessons.length === 0) return null;
         return (
           <View key={d.id} style={{ marginTop: 14 }}>
-            <Txt bold color={domainColor[d.id]}>
+            <Txt bold color={domainColor[d.id]} head={2}>
               d{d.n}/ {d.name.toLowerCase()} <Txt color={c.muted}>w{d.weight}</Txt>
             </Txt>
             {lessons.map((l) => {
               const done = Boolean(p.lessons[l.ts]);
               const hasQs = QUESTIONS.some((q) => q.ts === l.ts);
               return (
-                <Pressable key={l.ts} onPress={() => onOpen(l.ts)} style={({ pressed }) => [s.row, pressed && { backgroundColor: c.greenBg }]}>
+                <Press
+                  key={l.ts}
+                  onPress={() => onOpen(l.ts)}
+                  aria-label={`${l.ts} ${speakable(l.title[p.lang], p.lang)}${done ? `, ${T.lessonRead}` : ''}`}
+                  style={({ pressed }) => [s.row, pressed && { backgroundColor: c.greenBg }]}
+                >
                   <Txt color={done ? c.green : c.muted} bold>
                     {done ? '✓' : '·'}
                   </Txt>
                   <Txt bold color={c.text}>
                     {l.ts}
                   </Txt>
-                  <Rich text={l.title[p.lang]} style={{ flex: 1 }} color={done ? c.muted : c.text} />
-                  {hasQs && <Bar value={mastery(QUESTIONS, p, undefined, l.ts)} width={4} color={domainColor[d.id]} />}
-                </Pressable>
+                  <Rich text={l.title[p.lang]} style={{ flex: 1, minWidth: px(140) }} color={done ? c.muted : c.text} />
+                  {hasQs && (
+                    <View style={{ marginLeft: 'auto' }}>
+                      <Bar value={mastery(QUESTIONS, p, undefined, l.ts)} width={4} color={domainColor[d.id]} />
+                    </View>
+                  )}
+                </Press>
               );
             })}
           </View>
         );
       })}
-    </ScrollView>
+    </Scroll>
   );
 }
 
@@ -104,31 +116,50 @@ export function LessonView({
   const title = `${lesson.ts} ${lesson.title[L]}`;
   const about = [lesson.tldr[L], ...lesson.ideas.map((x) => `- ${x[L]}`), ...lesson.traps.map((x) => `✗ ${x[L]}`), lesson.example[L]];
 
+  // Lo que se lee en voz alta, por apartados. Cada texto lleva el mismo nombre que su Rich (`say`).
+  const at = (what: string) => `${lesson.ts}:${what}`;
+  const names = T.sections;
+  const said: Partial<Record<keyof typeof names, Part[]>> = {
+    ...(extra && { plain: [{ id: at('plain'), text: extra.plain[L] }] }),
+    tldr: [{ id: at('tldr'), text: lesson.tldr[L] }],
+    ...(extra && { see: seeParts(at('see'), extra.see, L) }),
+    ideas: lesson.ideas.map((x, i) => ({ id: at(`idea${i}`), text: x[L] })),
+    traps: lesson.traps.map((x, i) => ({ id: at(`trap${i}`), text: x[L] })),
+    example: [{ id: at('example'), text: lesson.example[L] }],
+    ...(extra && { drill: drillParts(at('drill'), extra.drill, L) }),
+  };
+  const all = [
+    { id: at('name'), text: `${lesson.title[L]}.` },
+    ...(Object.keys(said) as (keyof typeof names)[]).flatMap((k) => said[k]!.map((x, i) => (i ? x : { ...x, lead: `${soften(names[k])}. ${x.lead ?? ''}`.trim() }))),
+  ];
+  const section = (k: keyof typeof names) => ({ name: names[k], parts: said[k]!, lang: L });
+
   return (
     <View style={{ flex: 1 }}>
       <TermContext.Provider value={terms}>
         <LessonSelection key={lesson.ts} lang={L} title={title} lines={extra ? [extra.plain[L], ...about] : about}>
-        <ScrollView contentContainerStyle={s.page}>
-          <View style={s.head}>
-            <Pressable onPress={onBack} hitSlop={12}>
+        <Scroll contentContainerStyle={s.page}>
+          <Top style={s.head}>
+            <Press onPress={onBack} hitSlop={12} aria-label={spokenLabel(T.allLessons)}>
               <Txt bold color={c.muted}>
                 [‹ ls]
               </Txt>
-            </Pressable>
-          </View>
-          <Cmd>man {lesson.ts}</Cmd>
+            </Press>
+            <Listen parts={all} lang={L} label={T.listenLesson} />
+          </Top>
+          <Cmd head={1}>man {lesson.ts}</Cmd>
 
           <Section name="NAME">
-            <Rich text={`${lesson.ts} — ${lesson.title[L]}`} bold color={domainColor[domain.id]} />
+            <Rich text={`${lesson.ts} — ${lesson.title[L]}`} bold color={domainColor[domain.id]} say={at('name')} />
             <Txt size={12} color={c.muted}>
               d{domain.n} {domain.name.toLowerCase()}
             </Txt>
           </Section>
 
           {extra && (
-            <Section name={T.sections.plain}>
+            <Section {...section('plain')}>
               <View style={s.plain}>
-                <Rich text={extra.plain[L]} size={15} />
+                <Rich text={extra.plain[L]} size={15} say={at('plain')} />
               </View>
               <Txt size={11} color={c.muted}>
                 {T.termHint}
@@ -136,47 +167,47 @@ export function LessonView({
             </Section>
           )}
 
-          <Section name={T.sections.tldr}>
-            <Rich text={lesson.tldr[L]} size={15} />
+          <Section {...section('tldr')}>
+            <Rich text={lesson.tldr[L]} size={15} say={at('tldr')} />
           </Section>
 
           {extra && (
-            <Section name={T.sections.see}>
-              <SeeIt key={lesson.ts} v={extra.see} lang={L} T={T} />
+            <Section {...section('see')}>
+              <SeeIt key={lesson.ts} id={at('see')} v={extra.see} lang={L} T={T} />
             </Section>
           )}
 
-          <Section name={T.sections.ideas}>
+          <Section {...section('ideas')}>
             {lesson.ideas.map((idea, i) => (
               <View key={i} style={s.item}>
                 <Txt bold color={c.green}>
                   ›
                 </Txt>
-                <Rich text={idea[L]} style={{ flex: 1 }} />
+                <Rich text={idea[L]} style={{ flex: 1 }} say={at(`idea${i}`)} />
               </View>
             ))}
           </Section>
 
-          <Section name={T.sections.traps}>
+          <Section {...section('traps')}>
             {lesson.traps.map((trap, i) => (
               <View key={i} style={s.item}>
                 <Txt bold color={c.red}>
                   ✗
                 </Txt>
-                <Rich text={trap[L]} style={{ flex: 1 }} />
+                <Rich text={trap[L]} style={{ flex: 1 }} say={at(`trap${i}`)} />
               </View>
             ))}
           </Section>
 
-          <Section name={T.sections.example}>
+          <Section {...section('example')}>
             <View style={s.example}>
-              <Rich text={lesson.example[L]} color={c.text} />
+              <Rich text={lesson.example[L]} color={c.text} say={at('example')} />
             </View>
           </Section>
 
           {extra && (
-            <Section name={T.sections.drill}>
-              <TryIt key={lesson.ts} d={extra.drill} lang={L} T={T} />
+            <Section {...section('drill')}>
+              <TryIt key={lesson.ts} id={at('drill')} d={extra.drill} lang={L} T={T} />
             </Section>
           )}
 
@@ -198,32 +229,34 @@ export function LessonView({
             {read && nextTs && onNext && <Btn label={T.nextLesson(nextTs)} onPress={onNext} />}
             <Btn label={T.allLessons} onPress={onBack} />
           </View>
-        </ScrollView>
+        </Scroll>
         </LessonSelection>
       </TermContext.Provider>
       {term && (
-        <Pressable style={s.sheetBack} onPress={() => setTerm(null)}>
+        <Sheet label={term.term} close={T.close} onClose={() => setTerm(null)}>
           <Panel title={term.term} color={domainColor[term.domain]} titleColor={domainColor[term.domain]}>
-            <Rich text={term.def[L]} />
-            <View style={{ marginTop: 10 }}>
+            <Rich text={term.def[L]} say={`term:${term.term}`} />
+            <View style={s.asides}>
               <AskConcept inline lang={L} title={term.term} lines={[term.def[L]]} />
+              <Listen inline parts={[{ id: `term:${term.term}`, text: term.def[L] }]} lang={L} />
             </View>
-            <Txt size={12} bold color={c.muted} style={{ marginTop: 10, textAlign: 'right' }}>
-              {T.close}
-            </Txt>
           </Panel>
-        </Pressable>
+        </Sheet>
       )}
     </View>
   );
 }
 
-function Section({ name, children }: { name: string; children: React.ReactNode }) {
+/** Un apartado de la lección. Con `parts`, la nota de al lado del título lo lee en voz alta. */
+function Section({ name, parts, lang, children }: { name: string; parts?: Part[]; lang?: Progress['lang']; children: React.ReactNode }) {
   return (
     <View style={{ marginTop: 8, gap: 6 }}>
-      <Txt bold color={c.text}>
-        {name}
-      </Txt>
+      <View style={s.title}>
+        <Txt bold color={c.text} head={2} label={soften(name)}>
+          {caps(name)}
+        </Txt>
+        {parts && lang && <Listen icon parts={parts} lang={lang} label={STR[lang].listenHere(soften(name))} />}
+      </View>
       <View style={{ paddingLeft: 14, gap: 8 }}>{children}</View>
     </View>
   );
@@ -232,12 +265,14 @@ function Section({ name, children }: { name: string; children: React.ReactNode }
 const s = themed(() =>
   StyleSheet.create({
     page: { padding: 16, gap: 6 },
-    head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-    row: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 7, paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: c.line },
+    head: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' },
+    // Con la letra grande, la barra baja a otra línea antes que dejar el título en una columna de una palabra.
+    row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10, paddingVertical: 7, paddingHorizontal: 4, borderBottomWidth: 1, borderBottomColor: c.line },
     item: { flexDirection: 'row', gap: 10 },
     example: { borderLeftWidth: 2, borderLeftColor: c.lineHi, paddingLeft: 10 },
     plain: { borderLeftWidth: 2, borderLeftColor: c.amber, paddingLeft: 10 },
-    sheetBack: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'flex-end', padding: 16 },
+    title: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+    asides: { flexDirection: 'row', flexWrap: 'wrap', gap: 16, marginTop: 10 },
   }),
 );
 
@@ -317,12 +352,12 @@ function LessonSelection({ children, lang, title, lines }: { children: React.Rea
     if (!selection) return;
     // Con tu chat vinculado se copia para pegarlo allí (y sale el aviso con el botón para abrirlo);
     // sin él, un chat nuevo con el prompt escrito.
-    sendToClaude(selectionPrompt(lang, title, selection.text, question, lines), chat).then((sent) =>
+    sendToClaude(asRead(selectionPrompt(lang, title, selection.text, question, lines), lang), chat).then((sent) =>
       setNotice(sent.kind === 'copied' || sent.kind === 'failed' ? sent : null),
     );
     setSelection(null);
   };
-  const text = { fontFamily: font.regular, fontSize: 13 };
+  const text = { ...face(), fontSize: px(13) };
   const button = { ...text, background: c.bg, color: c.cyan, border: `1px solid ${c.cyan}`, borderRadius: 3, padding: '8px 12px', cursor: 'pointer' };
   return (
     <div ref={root} data-lesson-copy="" style={{ display: 'flex', flex: 1, minHeight: 0, flexDirection: 'column' }}>

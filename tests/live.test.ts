@@ -53,6 +53,18 @@ test('los puntos van de 1000 al instante a 500 en el último segundo', () => {
   assert.equal(points(90_000, 60_000), 500);
 });
 
+test('sin puntos por rapidez, contestar bien vale lo mismo al principio que al final', () => {
+  let g = newGame(EXAM_LEVEL, 1, 60, seeded(1), true);
+  for (const id of ['a', 'b', 'c']) g = join(g, id, id);
+  g = start(g, 0);
+  g = pick(g, 'a', 'a', g.qids[0], g.right[0], 1_000);
+  g = pick(g, 'b', 'b', g.qids[0], g.right[0], 59_000);
+  g = pick(g, 'c', 'c', g.qids[0], wrongPos(g.right[0]), 1_000);
+  g = reveal(g);
+  assert.deepEqual(['a', 'b', 'c'].map((id) => g.players[id].score), [LIVE.flat, LIVE.flat, 0]);
+  assert.equal(stateOf(g, 60_000).flat, true, 'los jugadores lo saben');
+});
+
 test('una partida nueva elige preguntas distintas y apunta dónde cae la buena', () => {
   const g = game(10);
   assert.equal(new Set(g.qids).size, 10);

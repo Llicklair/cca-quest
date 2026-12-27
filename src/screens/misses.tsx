@@ -1,15 +1,16 @@
 import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { claudePrompt, conceptPrompt, missesPrompt } from '../ask.ts';
-import { ChatLinker, SentBox, sendToClaude, useClaudeChat, type Sent } from '../chat.tsx';
+import { ChatLinker, SentBox, asRead, sendToClaude, useClaudeChat, type Sent } from '../chat.tsx';
 import { BANK, BANK_ES, LEVEL_BANK } from '../bank.ts';
 import { misses, pickedOf, rightOf, roundPool, type Lang, type Progress, type Question } from '../game.ts';
 import { STR, type Strings } from '../i18n.ts';
-import { Btn, Cmd, Panel, Rich, Txt, Typer } from '../term.tsx';
+import { Listen, answerParts } from '../listen.tsx';
+import { Btn, Cmd, Panel, Rich, Scroll, Txt, Typer } from '../term.tsx';
 import { recordItem } from '../study.ts';
 import { TRAPS, trapOf } from '../calibration.ts';
-import { c, domainColor } from '../theme.ts';
+import { c, domainColor, px, reading } from '../theme.ts';
 
 /** La pregunta en el idioma elegido (las opciones y explicaciones van en el mismo orden). */
 export const inLang = (q: Question, lang: Lang) => (lang === 'es' && BANK_ES[q.id]) || q;
@@ -19,14 +20,15 @@ export const inLang = (q: Question, lang: Lang) => (lang === 'es' && BANK_ES[q.i
  * vinculado, o si el prompt no cabe en un enlace, lo copia y debajo sale el aviso con el botón para
  * abrir Claude y pegarlo. Si no, en la web abre un chat nuevo con el prompt escrito y en el móvil el
  * menú de compartir (la app de Claude, Codex, copiar…); y después ofrece vincular ese chat.
- * `inline`: como enlace de texto, para listas largas como el glosario. `label`: otro texto.
+ * `inline`: como enlace de texto, para listas largas como el glosario. `label`: otro texto. `exact`: el
+ * prompt tal cual, sin pedir que la respuesta sea fácil de leer (el examen de trampas tiene que ser como el real).
  */
-export function AskButton({ prompt, lang, inline, label }: { prompt: () => string; lang: Lang; inline?: boolean; label?: string }) {
+export function AskButton({ prompt, lang, inline, label, exact }: { prompt: () => string; lang: Lang; inline?: boolean; label?: string; exact?: boolean }) {
   const { chat } = useClaudeChat();
   const [sent, setSent] = useState<Sent | null>(null);
   const T = STR[lang];
   const go = () => {
-    sendToClaude(prompt(), chat).then(setSent);
+    sendToClaude(exact ? prompt() : asRead(prompt(), lang), chat).then(setSent);
   };
   return (
     <View style={{ gap: 4 }}>
@@ -105,6 +107,10 @@ export function MissCard({
   const tags = calib
     ? [calib.sure === true ? T.wasSure : calib.sure === false ? T.wasUnsure : '', calib.twin ? T.twinOf(calib.twin) : ''].filter(Boolean)
     : [];
+  // El mismo nombre en lo que se ve y en lo que se lee. La pregunta puede salir dos veces en un informe: `head` las distingue.
+  const id = `miss:${q.id}:${head ?? ''}`;
+  // Con una frase por línea hay huecos dentro de cada texto: entre un texto y otro, uno mayor.
+  const above = (n: number) => ({ marginTop: reading.sentences ? px(12) : n });
   return (
     <Panel color={c.line}>
       <Txt size={11} bold color={domainColor[q.domain]}>
@@ -112,14 +118,20 @@ export function MissCard({
         {q.ts ? `task ${q.ts}` : q.domain}
         {tags.length ? ` · ${tags.join(' · ')}` : ''}
       </Txt>
-      <Rich text={scenario} size={12} color={c.muted} style={{ marginTop: 2 }} mark={calib ? [tx.clue] : undefined} />
-      <Rich text={tx.ask} bold color={c.green} style={{ marginTop: 4 }} mark={calib ? [tx.twist] : undefined} />
-      {picked === null && <Rich text={`- ${T.noAnswer}`} size={13} color={c.red} style={{ marginTop: 6 }} />}
+      <Rich text={scenario} size={12} color={c.muted} style={{ marginTop: 2 }} mark={calib ? [tx.clue] : undefined} say={`${id}:scenario`} />
+      <Rich text={tx.ask} bold color={c.green} style={above(4)} mark={calib ? [tx.twist] : undefined} say={`${id}:ask`} />
+      {picked === null && <Rich text={`- ${T.noAnswer}`} size={13} color={c.red} style={above(6)} />}
+      {/* Cuál es la tuya y cuál la buena, también con palabras: no todo el mundo distingue el rojo del verde. */}
       {wrongPicks.map((i) => (
-        <Rich key={`w${i}`} text={`- ${tx.options[i]}`} size={13} color={c.red} style={{ marginTop: 6 }} />
+        <View key={`w${i}`} style={above(6)}>
+          <Txt size={11} bold color={c.red}>
+            - {T.mineSaid}
+          </Txt>
+          <Rich text={tx.options[i]} size={13} color={c.red} say={`${id}:o${i}`} />
+        </View>
       ))}
       {trap && (
-        <View style={{ marginTop: 4 }}>
+        <View style={above(4)}>
           <Txt size={12} bold color={c.red}>
             [{T.trapTag(TRAPS[trap].name[lang])}]
           </Txt>
@@ -127,14 +139,18 @@ export function MissCard({
         </View>
       )}
       {rights.map((i) => (
-        <View key={`r${i}`}>
-          <Rich text={`+ ${tx.options[i]}`} size={13} color={c.green} style={{ marginTop: 4 }} />
-          <Rich text={`└ ${tx.why[i]}`} size={12} color={c.muted} style={{ marginTop: 4 }} />
+        <View key={`r${i}`} style={above(6)}>
+          <Txt size={11} bold color={c.green}>
+            + {T.rightSaid}
+          </Txt>
+          <Rich text={tx.options[i]} size={13} color={c.green} say={`${id}:o${i}`} />
+          <Rich text={`└ ${tx.why[i]}`} size={12} color={c.muted} style={{ marginTop: 4 }} say={`${id}:w${i}`} />
         </View>
       ))}
-      <Rich text={`// ${tx.rule}`} size={12} color={c.amber} style={{ marginTop: 4 }} />
-      {note ? <Rich text={`${T.yourNote}: ${note}`} size={12} color={c.cyan} style={{ marginTop: 4 }} /> : null}
-      <View style={{ marginTop: 8 }}>
+      <Rich text={`// ${tx.rule}`} size={12} color={c.amber} style={above(4)} say={`${id}:rule`} />
+      {note ? <Rich text={`${T.yourNote}: ${note}`} size={12} color={c.cyan} style={above(4)} /> : null}
+      <View style={{ marginTop: 8, gap: 8 }}>
+        <Listen inline parts={[{ id: `${id}:scenario`, text: scenario }, { id: `${id}:ask`, text: tx.ask }, ...answerParts(id, tx, rights, wrongPicks, lang)]} lang={lang} />
         <AskClaude q={q} lang={lang} picked={picked} />
       </View>
     </Panel>
@@ -146,7 +162,7 @@ export function Misses({ p, onPractice, onBack }: { p: Progress; onPractice: (qs
   const T = STR[p.lang];
   const list = misses(roundPool(BANK, LEVEL_BANK, p), p);
   return (
-    <ScrollView contentContainerStyle={s.page}>
+    <Scroll contentContainerStyle={s.page}>
       <Typer text="$ git log --failed" bold color={c.green} />
       <Txt color={c.muted}>
         {'> '}
@@ -165,7 +181,7 @@ export function Misses({ p, onPractice, onBack }: { p: Progress; onPractice: (qs
         <MissCard key={q.id} q={q} picked={p.cards[q.id]?.last} lang={p.lang} T={T} />
       ))}
       <View style={{ marginTop: 6 }}>
-        <Btn label="$ cd ~" onPress={onBack} />
+        <Btn label="$ cd ~" a11y={T.home} onPress={onBack} />
       </View>
       {list.length > 0 && (
         <Cmd size={12}>
@@ -174,7 +190,7 @@ export function Misses({ p, onPractice, onBack }: { p: Progress; onPractice: (qs
           </Txt>
         </Cmd>
       )}
-    </ScrollView>
+    </Scroll>
   );
 }
 

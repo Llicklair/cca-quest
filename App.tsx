@@ -3,7 +3,7 @@ import { JetBrainsMono_400Regular, JetBrainsMono_700Bold } from '@expo-google-fo
 import { useFonts } from 'expo-font';
 import { StatusBar, setStatusBarStyle } from 'expo-status-bar';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, AppState, BackHandler, Platform, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Alert, AppState, BackHandler, Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import * as feel from './src/feel';
@@ -36,8 +36,11 @@ import { FLASHCARDS } from './src/flashcards';
 import { TERMS } from './src/glossary';
 import { STR } from './src/i18n';
 import { LESSONS } from './src/lessons';
+import { VoiceBar } from './src/listen';
 import { ensurePermission, reschedule, testNotification } from './src/notify';
 import { checkUpdate, type UpdateInfo } from './src/update';
+import { loadPrefs, usePrefs } from './src/prefs';
+import { columnOf, splitFrom } from './src/reading';
 import { BANK, LEVEL_BANK } from './src/bank';
 import { Config } from './src/screens/config';
 import { Exam, type Slot } from './src/screens/exam';
@@ -47,13 +50,14 @@ import { LessonList, LessonView } from './src/screens/learn';
 import { Live } from './src/screens/live';
 import { publishMe } from './src/screens/rank';
 import { Done, RoundView, Status, newRound, type Round } from './src/screens/play';
+import { ReadingButton } from './src/screens/reading';
 import { Videos } from './src/screens/videos';
 import { parseRoom } from './src/live';
 import { Shield } from './src/shield';
 import { load, save, wipe } from './src/storage';
 import { useSync } from './src/sync';
-import { Boot, LangToggle, Rain, ThemeToggle, Txt, confirmAction } from './src/term';
-import { c, setTheme, themed } from './src/theme';
+import { Boot, LangToggle, Press, Rain, TIGHT, ThemeToggle, Txt, confirmAction } from './src/term';
+import { c, px, reading, setTheme, themed } from './src/theme';
 
 type Tab = 'play' | 'learn' | 'videos' | 'grep' | 'config';
 type PlayView = 'status' | 'round' | 'done' | 'exam' | 'misses' | 'live';
@@ -85,6 +89,7 @@ function Main() {
   const insets = useSafeAreaInsets();
   const [fontsReady] = useFonts({ Mono: JetBrainsMono_400Regular, MonoBold: JetBrainsMono_700Bold });
   const [p, setP] = useState<Progress | null>(null);
+  const prefs = usePrefs();
   const [tab, setTab] = useState<Tab>('play');
   const [view, setView] = useState<PlayView>(quizLink ? 'live' : 'status');
   const [round, setRound] = useState<Round | null>(null);
@@ -100,6 +105,10 @@ function Main() {
   // El botón sale en las rondas y en el simulacro en marcha, si la ventana es ancha.
   const canWrap = Platform.OS === 'web' && width >= WRAP_MIN_WIDTH && tab === 'play' && (view === 'round' || examRunning);
   const wrapped = canWrap && wrap;
+  // Con más espacio entre letras, líneas de unos 70 caracteres también en una ventana ancha. El simulacro
+  // partido en dos (ver exam.tsx) son dos columnas.
+  const split = tab === 'play' && view === 'exam' && examRunning && width >= splitFrom(prefs.reading) && !wrapped;
+  const column = prefs.reading.spacing === 'normal' ? undefined : columnOf(prefs.reading) * (split ? 2 : 1);
   const toggleWrap = () => {
     const next = !wrap;
     setWrap(next);
@@ -127,9 +136,12 @@ function Main() {
   }, [p === null]);
 
   useEffect(() => {
-    load(today()).then((loaded) => {
+    // Con los ajustes de lectura ya leídos: así la app no se pinta un momento con los de siempre.
+    Promise.all([load(today()), loadPrefs()]).then(([loaded, start]) => {
       latest.current = loaded;
       setP(loaded);
+      // Sin movimiento no hay arranque. Tampoco si "calma" se quita luego: taparía lo que estés haciendo.
+      if (start.reading.calm || start.reduceMotion) endBoot();
       if (loaded.reminder.on) ensurePermission().then(() => remind(loaded));
     });
   }, []);
@@ -185,11 +197,18 @@ function Main() {
     return () => clearTimeout(id);
   }, [p]);
 
-  // Antes de pintar nada: así toda la app sale ya con los colores del tema elegido.
-  if (p) setTheme(p.theme);
+  // Antes de pintar nada: así toda la app sale ya con los colores del tema y los ajustes de lectura elegidos.
+  if (p) setTheme(p.theme, prefs.reading, prefs.reduceMotion);
   useEffect(() => {
     if (p) setStatusBarStyle(p.theme === 'light' ? 'dark' : 'light');
   }, [p?.theme]);
+  // Los lectores de pantalla eligen la voz por el idioma de la página, y el navegador, las barras de
+  // desplazamiento por el tema: si no se le dice, en el oscuro salen blancas.
+  useEffect(() => {
+    if (!p || Platform.OS !== 'web') return;
+    document.documentElement.lang = p.lang;
+    document.documentElement.style.colorScheme = p.theme;
+  }, [p?.lang, p?.theme]);
 
   if (!p || !fontsReady) return <View style={s.fill} />;
   if (!booted) {
@@ -235,6 +254,7 @@ function Main() {
       levelUp: o.levelUp ?? round.levelUp,
       goalMet: round.goalMet || o.goalJustMet,
       picks: [...round.picks, chosen],
+      recovered: o.recovered ? [...round.recovered, item.q.id] : round.recovered,
     });
   };
 
@@ -357,28 +377,31 @@ function Main() {
       <View style={[s.fill, { paddingTop: insets.top, paddingBottom: insets.bottom }]}>
         {/* A la izquierda, el logo que vuelve al inicio; a la derecha, el tema y el idioma, que cambian toda la app. */}
         <View style={s.header}>
-          <Pressable onPress={goHome} hitSlop={12} accessibilityRole="button" accessibilityLabel={T.home}>
-            <Txt size={12} color={c.muted}>
-              ~/cca-quest
-            </Txt>
-          </Pressable>
+          <View style={s.path}>
+            <Press onPress={goHome} hitSlop={12} aria-label={T.home} style={{ maxWidth: '100%' }}>
+              <Txt size={12} color={c.muted} lines={1} style={TIGHT}>
+                ~/cca-quest
+              </Txt>
+            </Press>
+          </View>
           <View style={s.toggles}>
             {canWrap && (
-              <Pressable
+              <Press
+                role="switch"
                 onPress={toggleWrap}
-                accessibilityRole="switch"
-                accessibilityLabel={T.wrapQuestions}
+                aria-label={T.wrapQuestions}
                 aria-checked={wrap}
                 style={[s.wrapToggle, wrap && { borderColor: c.green, backgroundColor: c.greenBg }]}
               >
                 <Txt size={12} bold color={wrap ? c.green : c.muted}>{T.wrap} [{wrap ? 'ON' : 'OFF'}]</Txt>
-              </Pressable>
+              </Press>
             )}
+            <ReadingButton lang={p.lang} />
             <ThemeToggle theme={p.theme} onChange={changeTheme} labels={T.themeNames} />
             <LangToggle lang={p.lang} onChange={setLang} />
           </View>
         </View>
-        <View style={[s.fill, wrapped && s.wrapped]}>
+        <View style={[s.fill, wrapped && s.wrapped, column !== undefined && [s.wrapped, { maxWidth: wrapped ? Math.min(column, 960) : column }]]}>
           {tab === 'play' && view === 'status' && (
             <Status
               p={p}
@@ -512,14 +535,18 @@ function Main() {
           )}
         </View>
 
+        <VoiceBar lang={p.lang} />
         {!inRound && !deckRunning && !examRunning && !liveRunning && (
-          <View style={s.tabs}>
+          <View role="tablist" style={s.tabs}>
             {TABS.map((t) => {
               const on = tab === t;
               const label = t === 'play' && view === 'round' && round ? `▶ ${T.tabs.play}` : T.tabs[t];
               return (
-                <Pressable
+                <Press
                   key={t}
+                  role="tab"
+                  aria-selected={on}
+                  aria-label={T.tabs[t]}
                   onPress={() => {
                     feel.tap();
                     if (t === 'learn' && tab === 'learn') setLesson(null);
@@ -527,10 +554,10 @@ function Main() {
                   }}
                   style={[s.tab, on && { backgroundColor: c.green }]}
                 >
-                  <Txt bold size={12} color={on ? c.bg : c.muted}>
+                  <Txt bold size={12} color={on ? c.bg : c.muted} style={TIGHT}>
                     {label}
                   </Txt>
-                </Pressable>
+                </Press>
               );
             })}
           </View>
@@ -558,8 +585,11 @@ const s = themed(() =>
       borderBottomWidth: 1,
       borderBottomColor: c.line,
     },
-    tabs: { flexDirection: 'row', borderTopWidth: 1, borderTopColor: c.lineHi, backgroundColor: c.panel, paddingHorizontal: 6, paddingVertical: 6, gap: 4 },
+    tabs: { flexDirection: 'row', flexWrap: 'wrap', borderTopWidth: 1, borderTopColor: c.lineHi, backgroundColor: c.panel, paddingHorizontal: 6, paddingVertical: 6, gap: 4 },
     toggles: { flexDirection: 'row', gap: 8 },
-    tab: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 3 },
+    // Con la letra grande, en un móvil no cabe todo: el logo se acorta con puntos suspensivos y las pestañas, en
+    // vez de ser cinco iguales, ocupan lo suyo (y si aun así no caben, bajan a otra fila). Ninguna va con las letras separadas.
+    path: { flex: 1, minWidth: px(12), marginRight: 8, alignItems: 'flex-start' },
+    tab: { ...(reading.scale > 1 || reading.spacing !== 'normal' ? { flexGrow: 1, paddingHorizontal: 2 } : { flex: 1 }), alignItems: 'center', paddingVertical: 8, borderRadius: 3 },
   }),
 );

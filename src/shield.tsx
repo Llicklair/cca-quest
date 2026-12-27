@@ -8,6 +8,7 @@ import { IDLE, blocks, covered, installGuard, step, type GuardEvent } from './gu
 import { STR } from './i18n.ts';
 import { Txt } from './term.tsx';
 import { c, themed } from './theme.ts';
+import { pause } from './voice.ts';
 
 const web = Platform.OS === 'web' && typeof document !== 'undefined';
 
@@ -48,7 +49,12 @@ export function useGuard(on: boolean) {
 export function Shield({ lang }: { lang: Lang }) {
   useEffect(install, []);
   const g = useSyncExternalStore(subscribe, () => state);
-  if (!covered(g)) return null;
+  // La pregunta tapada tampoco se sigue leyendo en voz alta.
+  const hidden = covered(g);
+  useEffect(() => {
+    if (hidden) pause();
+  }, [hidden]);
+  if (!hidden) return null;
   const T = STR[lang];
   return (
     <Pressable style={[s.shield, { pointerEvents: blocks(g) ? 'auto' : 'none' }]} onPress={() => send('dismiss')}>
